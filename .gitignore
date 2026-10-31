@@ -1,0 +1,33 @@
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Banco de dados e dados pesados (não versionar)
+core/database/
+core/media/
+*.db
+*.sqlite3
+dados_rfb/
+downloads/
+video explicativo/
+*.part
+
+# Ambiente e artefatos de build
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+dist_novo/
+*.exe
+staticfiles/
+
+# Ferramentas e perfis locais
+.idea/
+.scratch/
+selenium_profile/
+perfil_chrome_cnpj/
+
+# Logs
+*.log

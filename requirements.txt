@@ -1,0 +1,9 @@
+Django>=4.2
+djangorestframework>=3.14
+selenium>=4.15
+undetected-chromedriver>=3.5
+setuptools
+pygetwindow
+pywin32
+pyperclip
+pywebview>=5.0

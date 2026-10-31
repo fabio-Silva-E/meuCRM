@@ -1,0 +1,545 @@
+{% extends "core/base.html" %}
+
+{% block titulo %}WhatsApp Web local | FabioConnect CRM{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --bg:#f3f4f7; --surface:#fff; --surface-2:#f4f5f9; --surface-3:#eaecf3; --border:#e7e9f1; --border-strong:#d7dbe6; --text:#0a0d15; --text-2:#2a3140; --muted:#5b6473; --signal:#10b981; --signal-ink:#057a55; --danger:#e5484d; --warn:#c2740a; --shadow:0 4px 16px -6px rgba(12,17,32,.12),0 1px 2px rgba(12,17,32,.05); --bg-compat:var(--bg); --card:var(--surface); --borda:var(--border); --texto:var(--text); --suave:var(--muted); }
+  :root[data-theme="dark"] { --bg:#07090f; --surface:#11141d; --surface-2:#0d101a; --surface-3:#191e29; --border:#1f232f; --border-strong:#2a3040; --text:#e9eef7; --text-2:#c0c9d8; --muted:#96a0b1; --signal:#18cf94; --signal-ink:#5fe6bd; --danger:#f0676b; --warn:#e0962f; --shadow:0 6px 22px -8px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5); }
+  :root.theming,:root.theming * { transition:background-color .2s ease,color .2s ease,border-color .2s ease !important; }
+  main:has(.waba) { max-width:none; padding:0; display:flex; min-height:0; }
+  .waba { flex:1; min-width:0; min-height:calc(100vh - 40px); display:flex; flex-direction:column; color:var(--text); font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background-color:var(--bg); background-image:radial-gradient(640px 320px at 6% -6%,color-mix(in srgb,var(--signal) 12%,transparent),transparent 70%),linear-gradient(color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px); background-size:auto,44px 44px,44px 44px; }
+  .topbar { min-height:64px; display:flex; align-items:center; gap:16px; padding:10px 24px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--surface) 92%,transparent); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; flex:none; border-radius:12px; color:#fff; background:linear-gradient(180deg,#16c98c,#0ea372); box-shadow:0 8px 18px -8px rgba(16,185,129,.6); }
+  .brand h1 { margin:0; color:var(--text); font-size:16px; line-height:1.2; }
+  .brand p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+  .sp { flex:1; }
+  .iconbtn { width:36px; height:36px; padding:0; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-2); display:grid; place-items:center; cursor:pointer; }
+  .iconbtn:hover { border-color:var(--signal); color:var(--signal-ink); background:var(--surface-2); }
+  .shell { width:min(1120px,100%); margin:0 auto; padding:22px 24px 36px; }
+  .web-wrap { max-width:none; }
+  .subtitulo { margin:0 0 18px; color:var(--muted); }
+  .painel { background:var(--surface); border:1px solid var(--border); border-radius:15px; padding:18px; margin-bottom:14px; box-shadow:var(--shadow); }
+  .painel h2 { margin:0 0 12px; color:var(--text); font-size:1.02rem; font-weight:700; }
+  .nota { color:var(--muted); font-size:.87rem; line-height:1.55; }
+  .status-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .badge { display:inline-flex; padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); color:var(--text-2); font-size:.82rem; }
+  .badge.conectado,.badge.concluido { background:color-mix(in srgb,var(--signal) 12%,var(--surface)); border-color:color-mix(in srgb,var(--signal) 34%,var(--border)); color:var(--signal-ink); }
+  .badge.enviando,.badge.conectando { background:color-mix(in srgb,var(--warn) 12%,var(--surface)); color:var(--warn); }
+  .badge.erro { background:color-mix(in srgb,var(--danger) 12%,var(--surface)); color:var(--danger); }
+  .grade { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .campo { display:flex; flex-direction:column; gap:7px; }
+  .campo.largo { grid-column:1/-1; }
+  .campo label { font-weight:650; color:var(--text-2); font-size:.88rem; }
+  .waba input:not([type=checkbox]):not([type=file]),.waba textarea,.waba select { border:1px solid var(--border-strong); border-radius:9px; padding:10px 12px; font:inherit; color:var(--text); background:var(--surface); }
+  .waba input:focus,.waba textarea:focus,.waba select:focus { outline:0; border-color:var(--signal); box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 18%,transparent); }
+  .campo textarea { min-height:120px; resize:vertical; }
+  .acoes { display:flex; gap:9px; align-items:center; flex-wrap:wrap; margin-top:15px; }
+  .waba button:not(.iconbtn) { padding:8px 14px; border:1px solid transparent; border-radius:9px; color:#fff; font-weight:650; cursor:pointer; }
+  .waba button:not(.iconbtn):not(.secundario) { background:linear-gradient(180deg,#16c98c,#0ea372); box-shadow:0 5px 14px -7px rgba(16,185,129,.7); }
+  .waba button.secundario { background:var(--surface); color:var(--text-2); border:1px solid var(--border-strong); }
+  .waba button.secundario:hover:not(:disabled) { background:var(--surface-2); border-color:var(--signal); color:var(--signal-ink); }
+  .confirmacao { display:flex; align-items:flex-start; gap:9px; margin-top:15px; color:var(--text-2); }
+  .confirmacao input { margin-top:4px; accent-color:var(--signal); }
+  .feedback { margin-top:12px; white-space:pre-wrap; color:var(--signal-ink); }
+  .feedback.erro { color:var(--danger); }
+  .logs { list-style:none; margin:12px 0 0; padding:0; max-height:360px; overflow:auto; display:grid; gap:6px; }
+  .logs li { padding:9px 11px; background:var(--surface-2); border:1px solid var(--border); border-radius:9px; color:var(--text-2); font: .83rem/1.5 ui-monospace,Consolas,monospace; }
+  .folder-list { display:grid; gap:10px; margin-top:12px; }
+  .folder-card { border:1px solid var(--border); border-radius:12px; padding:13px; background:var(--surface-2); }
+  .folder-header { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .folder-header strong { overflow-wrap:anywhere; color:var(--text); }
+  .folder-details { color:var(--muted); font-size:.85rem; margin-top:4px; }
+  .recipient-chips { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0; padding:0; list-style:none; }
+  .recipient-chips li { display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:var(--surface); border-radius:999px; padding:5px 8px 5px 11px; max-width:100%; }
+  .recipient-chips span { overflow-wrap:anywhere; font-size:.84rem; color:var(--text-2); }
+  .recipient-chips button { border:0; border-radius:50%; min-width:23px; min-height:23px; padding:0 5px; }
+  .folder-add-contact { display:grid; grid-template-columns:150px minmax(0,1fr) minmax(0,1fr) auto; gap:7px; margin-top:8px; }
+  .folder-add-list { display:flex; gap:7px; margin-top:8px; }
+  .folder-add-list select { flex:1; min-width:0; }
+  .folder-save-list { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; margin-top:8px; }
+  .folder-save-list input { border:1px solid var(--border-strong); border-radius:9px; padding:9px 12px; font:inherit; color:var(--text); background:var(--surface); min-width:0; }
+  .folder-add-contact select,.folder-add-contact input,.folder-add-list select { border:1px solid var(--border-strong); border-radius:9px; padding:9px 12px; font:inherit; color:var(--text); background:var(--surface); }
+  .folder-caption { margin-top:8px; font-size:.85rem; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .folder-empty { color:var(--muted); font-size:.9rem; padding:8px 0; }
+  @media(max-width:700px) { .grade { grid-template-columns:1fr; } .campo.largo { grid-column:auto; } .folder-add-contact,.folder-save-list { grid-template-columns:1fr; } .folder-add-list { flex-direction:column; } .topbar { padding:10px 14px; } .shell { padding:16px 12px 28px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="waba sem-base">
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3.2.8.9-3.1-.2-.3A8 8 0 1 1 12 20Zm4.4-5.9c-.2-.1-1.5-.8-1.7-.9s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5.1a6.8 6.8 0 0 1-2-1.2 7.4 7.4 0 0 1-1.4-1.7c-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.3.2-.4s0-.3-.1-.4l-.8-1.8c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3s-.8.8-.8 1.9.8 2.2.9 2.4a9.6 9.6 0 0 0 3.7 3.3c.5.2.9.4 1.2.5.5.2 1 .2 1.4.1.4-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2-.2-.2-.4-.3Z"/></svg></div>
+    <div><h1>WhatsApp Web — envio local</h1><p>Envio de fotos para grupos e contatos</p></div>
+  </div>
+  <div class="sp"></div>
+  <button class="iconbtn" id="themeBtn" type="button" aria-label="Alternar tema" title="Alternar tema">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4-1.4"/></svg>
+  </button>
+</header>
+<div class="shell">
+<section class="web-wrap">
+  <p class="subtitulo">Selecione pastas, defina os destinatários e acompanhe os envios.</p>
+
+  <div class="painel">
+    <h2>Conexão</h2>
+    <div class="status-row">
+      <span id="status-badge" class="badge">Desconectado</span>
+      <span id="status-mensagem" class="nota">Abra o WhatsApp Web e conecte sua conta.</span>
+    </div>
+    <div class="acoes">
+      <button type="button" id="btn-conectar">Abrir WhatsApp Web</button>
+      <button type="button" class="secundario" id="btn-fechar">Fechar navegador</button>
+    </div>
+    <p class="nota">O Chrome é iniciado no mesmo computador em que o Django está rodando. Se aparecer o QR code, escaneie-o com o WhatsApp do celular e aguarde a conexão.</p>
+  </div>
+
+  <form id="form-envio" class="painel" enctype="multipart/form-data">
+    {% csrf_token %}
+    <h2>Novo envio</h2>
+    <div class="grade">
+      <div class="campo largo">
+        <label>Pastas de fotos</label>
+        <input id="pastas" type="file" webkitdirectory directory multiple hidden>
+        <button class="secundario" id="adicionar-pasta" type="button">Adicionar pasta de fotos</button>
+        <span class="nota">Selecione uma pasta por vez; use o botão novamente para incluir outras. Em cada pasta, adicione números ou importe uma lista salva; as fotos serão enviadas a todos os destinatários daquela pasta. Fotos PNG, JPG, JPEG ou WEBP, até 20 por pasta e 16 MB por foto.</span>
+        <div id="lista-pastas" class="folder-list" aria-live="polite"><div class="folder-empty">Nenhuma pasta adicionada.</div></div>
+      </div>
+    </div>
+    <label class="confirmacao"><input id="confirmacao" type="checkbox" required><span>Confirmo que tenho autorização para enviar estas imagens e mensagens aos destinatários selecionados.</span></label>
+    <div class="acoes"><button type="submit" id="btn-enviar">Enviar fotos</button></div>
+    <div id="feedback-envio" class="feedback" role="status" aria-live="polite"></div>
+  </form>
+
+  <div class="painel">
+    <h2>Atividade recente</h2>
+    <ul id="logs" class="logs"><li>Nenhuma atividade ainda.</li></ul>
+  </div>
+</section>
+</div>
+</div>
+
+{% verbatim %}
+<script>
+(() => {
+  const badge = document.getElementById('status-badge');
+  const mensagem = document.getElementById('status-mensagem');
+  const logs = document.getElementById('logs');
+  const btnConectar = document.getElementById('btn-conectar');
+  const btnFechar = document.getElementById('btn-fechar');
+  const form = document.getElementById('form-envio');
+  const btnEnviar = document.getElementById('btn-enviar');
+  const feedback = document.getElementById('feedback-envio');
+  const pastas = [];
+  let listasSalvas = [];
+  let proximoIdPasta = 1;
+  const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+
+  const temaSalvo = (() => { try { return localStorage.getItem('wabaEvid.theme'); } catch (_) { return null; } })();
+  document.documentElement.dataset.theme = temaSalvo === 'light' ? 'light' : 'dark';
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const proximoTema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.add('theming');
+    document.documentElement.dataset.theme = proximoTema;
+    window.setTimeout(() => document.documentElement.classList.remove('theming'), 260);
+    try { localStorage.setItem('wabaEvid.theme', proximoTema); } catch (_) { /* armazenamento pode estar indisponível */ }
+  });
+
+  const inputPastas = document.getElementById('pastas');
+  const listaPastas = document.getElementById('lista-pastas');
+  const extensoesImagem = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+
+  function extensao(nome) { return (nome.match(/\.[^.]+$/) || [''])[0].toLowerCase(); }
+
+  function renderPastas() {
+    listaPastas.replaceChildren();
+    if (!pastas.length) {
+      const vazio = document.createElement('div');
+      vazio.className = 'folder-empty';
+      vazio.textContent = 'Nenhuma pasta adicionada.';
+      listaPastas.append(vazio);
+      return;
+    }
+    pastas.forEach(pasta => {
+      const card = document.createElement('article');
+      card.className = 'folder-card';
+      const header = document.createElement('div');
+      header.className = 'folder-header';
+      const info = document.createElement('div');
+      const nome = document.createElement('strong');
+      nome.textContent = pasta.nome;
+      const detalhes = document.createElement('div');
+      detalhes.className = 'folder-details';
+      detalhes.textContent = `${pasta.imagens.length} foto(s)`;
+      info.append(nome, detalhes);
+      const remover = document.createElement('button');
+      remover.type = 'button';
+      remover.className = 'secundario';
+      remover.textContent = 'Remover pasta';
+      remover.dataset.removerPasta = String(pasta.id);
+      header.append(info, remover);
+      const tituloDestinos = document.createElement('div');
+      tituloDestinos.className = 'folder-details';
+      tituloDestinos.textContent = 'Grupos e contatos deste envio';
+      card.append(header, tituloDestinos);
+      const chips = document.createElement('ul');
+      chips.className = 'recipient-chips';
+      (pasta.destinatarios || []).forEach((destinatario, indice) => {
+        const chip = document.createElement('li');
+        const texto = document.createElement('span');
+        texto.textContent = `${destinatario.tipo === 'grupo' ? 'Grupo' : 'Contato'}: ${destinatario.rotulo || destinatario.valor}`;
+        const removerDestino = document.createElement('button');
+        removerDestino.type = 'button';
+        removerDestino.textContent = '×';
+        removerDestino.setAttribute('aria-label', `Remover ${destinatario.valor}`);
+        removerDestino.dataset.removerDestino = String(pasta.id);
+        removerDestino.dataset.indiceDestino = String(indice);
+        chip.append(texto, removerDestino);
+        chips.append(chip);
+      });
+      card.append(chips);
+      const adicionar = document.createElement('div');
+      adicionar.className = 'folder-add-contact';
+      const tipo = document.createElement('select');
+      tipo.dataset.tipoDestino = String(pasta.id);
+      tipo.append(new Option('Contato salvo', 'numero'), new Option('Grupo', 'grupo'));
+      const valor = document.createElement('input');
+      valor.type = 'tel';
+      valor.placeholder = 'Telefone opcional se informar o nome';
+      valor.dataset.valorDestino = String(pasta.id);
+      const nomeContato = document.createElement('input');
+      nomeContato.type = 'text';
+      nomeContato.maxLength = 120;
+      nomeContato.placeholder = 'Nome salvo no WhatsApp';
+      nomeContato.setAttribute('aria-label', 'Nome do contato salvo no WhatsApp');
+      nomeContato.dataset.nomeDestino = String(pasta.id);
+      tipo.addEventListener('change', () => {
+        valor.type = tipo.value === 'numero' ? 'tel' : 'text';
+        valor.placeholder = tipo.value === 'numero' ? 'Telefone opcional se informar o nome' : 'Nome exato do grupo';
+        nomeContato.hidden = tipo.value !== 'numero';
+      });
+      valor.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          card.querySelector(`[data-adicionar-destino="${pasta.id}"]`).click();
+        }
+      });
+      nomeContato.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          card.querySelector(`[data-adicionar-destino="${pasta.id}"]`).click();
+        }
+      });
+      const botaoAdicionar = document.createElement('button');
+      botaoAdicionar.type = 'button';
+      botaoAdicionar.className = 'secundario';
+      botaoAdicionar.textContent = 'Adicionar contato salvo';
+      botaoAdicionar.dataset.adicionarDestino = String(pasta.id);
+      adicionar.append(tipo, valor, nomeContato, botaoAdicionar);
+      card.append(adicionar);
+      const importar = document.createElement('div');
+      importar.className = 'folder-add-list';
+      const seletorLista = document.createElement('select');
+      seletorLista.dataset.listaDestino = String(pasta.id);
+      seletorLista.append(new Option('Selecionar lista de contatos salva', ''));
+      listasSalvas.forEach(lista => seletorLista.append(new Option(`${lista.nome} (${lista.total})`, String(lista.id))));
+      const botaoLista = document.createElement('button');
+      botaoLista.type = 'button';
+      botaoLista.className = 'secundario';
+      botaoLista.textContent = 'Adicionar lista';
+      botaoLista.dataset.adicionarLista = String(pasta.id);
+      importar.append(seletorLista, botaoLista);
+      card.append(importar);
+      const salvarLista = document.createElement('div');
+      salvarLista.className = 'folder-save-list';
+      const nomeLista = document.createElement('input');
+      nomeLista.type = 'text';
+      nomeLista.maxLength = 120;
+      nomeLista.placeholder = 'Nome para salvar os contatos adicionados';
+      nomeLista.dataset.nomeNovaLista = String(pasta.id);
+      const botaoSalvarLista = document.createElement('button');
+      botaoSalvarLista.type = 'button';
+      botaoSalvarLista.className = 'secundario';
+      botaoSalvarLista.textContent = 'Salvar contatos como lista';
+      botaoSalvarLista.dataset.salvarLista = String(pasta.id);
+      salvarLista.append(nomeLista, botaoSalvarLista);
+      card.append(salvarLista);
+      if (pasta.legenda) {
+        const legenda = document.createElement('div');
+        legenda.className = 'folder-caption';
+        legenda.textContent = `Legenda do arquivo .txt: ${pasta.legenda}`;
+        card.append(legenda);
+      } else if (pasta.temTxt) {
+        const aviso = document.createElement('div');
+        aviso.className = 'folder-caption';
+        aviso.textContent = 'Arquivo .txt encontrado, mas está vazio.';
+        card.append(aviso);
+      }
+      listaPastas.append(card);
+    });
+  }
+
+  document.getElementById('adicionar-pasta').addEventListener('click', () => inputPastas.click());
+  inputPastas.addEventListener('change', async () => {
+    const arquivosPorPasta = new Map();
+    for (const arquivo of inputPastas.files) {
+      const caminho = arquivo.webkitRelativePath || arquivo.name;
+      const partes = caminho.split('/');
+      const nomePasta = partes.length > 1 ? partes.slice(0, -1).join('/') : 'Pasta selecionada';
+      if (!arquivosPorPasta.has(nomePasta)) arquivosPorPasta.set(nomePasta, []);
+      arquivosPorPasta.get(nomePasta).push(arquivo);
+    }
+    for (const [nome, arquivos] of arquivosPorPasta) {
+      const fotos = arquivos.filter(arquivo => extensoesImagem.has(extensao(arquivo.name)));
+      if (!fotos.length) continue;
+      const arquivoTxt = arquivos.find(arquivo => extensao(arquivo.name) === '.txt');
+      const legenda = arquivoTxt ? (await arquivoTxt.text()).trim() : '';
+      pastas.push({id: proximoIdPasta++, nome, imagens: fotos, destinatarios: [], legenda, temTxt: Boolean(arquivoTxt)});
+    }
+    inputPastas.value = '';
+    renderPastas();
+    if (!pastas.length) {
+      feedback.textContent = 'A pasta selecionada não contém fotos PNG, JPG, JPEG ou WEBP.';
+      feedback.className = 'feedback erro';
+    } else {
+      feedback.textContent = '';
+      feedback.className = 'feedback';
+    }
+  });
+  listaPastas.addEventListener('click', event => {
+    const removerDestino = event.target.closest('[data-remover-destino]');
+    if (removerDestino) {
+      const pasta = pastas.find(item => item.id === Number(removerDestino.dataset.removerDestino));
+      if (pasta) pasta.destinatarios.splice(Number(removerDestino.dataset.indiceDestino), 1);
+      renderPastas();
+      return;
+    }
+    const adicionarDestino = event.target.closest('[data-adicionar-destino]');
+    if (adicionarDestino) {
+      const id = Number(adicionarDestino.dataset.adicionarDestino);
+      const pasta = pastas.find(item => item.id === id);
+      const tipo = listaPastas.querySelector(`[data-tipo-destino="${id}"]`).value;
+      let valor = listaPastas.querySelector(`[data-valor-destino="${id}"]`).value.trim();
+      const nome = tipo === 'numero'
+        ? listaPastas.querySelector(`[data-nome-destino="${id}"]`).value.trim()
+        : '';
+      if (tipo === 'numero') valor = valor.replace(/\D/g, '');
+      if ((tipo === 'numero' && ((valor && (valor.length < 10 || valor.length > 15)) || (!valor && !nome))) || (tipo === 'grupo' && (!valor || valor.length > 200))) {
+        feedback.textContent = tipo === 'numero' ? 'Informe o nome salvo no WhatsApp ou um telefone internacional válido.' : 'Informe o nome exato do grupo.';
+        feedback.className = 'feedback erro';
+        return;
+      }
+      adicionarDestinatario(pasta, {tipo, valor, nome, rotulo:nome || valor});
+      return;
+    }
+    const adicionarLista = event.target.closest('[data-adicionar-lista]');
+    if (adicionarLista) {
+      const id = Number(adicionarLista.dataset.adicionarLista);
+      const pasta = pastas.find(item => item.id === id);
+      const listaId = listaPastas.querySelector(`[data-lista-destino="${id}"]`).value;
+      if (!listaId) {
+        feedback.textContent = 'Selecione uma lista de contatos salva.';
+        feedback.className = 'feedback erro';
+        return;
+      }
+      fetch(`/api/listas-contatos/${listaId}/`, {headers:{'Accept':'application/json'}})
+        .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.detail || 'Não foi possível carregar a lista.'); return data; })
+        .then(data => {
+          let adicionados = 0;
+          const faltam = 500 - (pasta?.destinatarios.length || 0);
+          data.contatos.slice(0, Math.max(0, faltam)).forEach(contato => {
+            if (adicionarDestinatario(pasta, {tipo:'numero', valor:contato.telefone, nome:contato.nome || '', rotulo:contato.nome || contato.telefone}, false, false)) adicionados++;
+          });
+          renderPastas();
+          const limitados = data.contatos.length > faltam;
+          feedback.textContent = `${adicionados} contato(s) adicionado(s) da lista “${data.nome}”.${limitados ? ' O limite de 500 contatos por pasta foi atingido.' : ''}`;
+          feedback.className = 'feedback';
+        })
+        .catch(error => { feedback.textContent = error.message; feedback.className = 'feedback erro'; });
+      return;
+    }
+    const salvarLista = event.target.closest('[data-salvar-lista]');
+    if (salvarLista) {
+      const id = Number(salvarLista.dataset.salvarLista);
+      const pasta = pastas.find(item => item.id === id);
+      const nome = listaPastas.querySelector(`[data-nome-nova-lista="${id}"]`).value.trim();
+      const contatos = (pasta?.destinatarios || []).filter(item => item.tipo === 'numero');
+      if (!nome) {
+        feedback.textContent = 'Informe um nome para salvar a lista.';
+        feedback.className = 'feedback erro';
+        return;
+      }
+      if (!contatos.length) {
+        feedback.textContent = 'Adicione números de telefone antes de salvar uma lista de contatos.';
+        feedback.className = 'feedback erro';
+        return;
+      }
+      if (listasSalvas.some(lista => lista.nome.toLocaleLowerCase() === nome.toLocaleLowerCase())) {
+        feedback.textContent = 'Já existe uma lista com esse nome. Escolha outro nome para preservar a lista existente.';
+        feedback.className = 'feedback erro';
+        return;
+      }
+      fetch('/api/listas-contatos/', {
+        method:'POST',
+        headers:{'X-CSRFToken':csrf,'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify({nome, contatos:contatos.map(item => ({
+          telefone:item.valor,
+          nome:item.nome || (item.rotulo && item.rotulo !== item.valor ? item.rotulo : '')
+        }))})
+      })
+        .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.detail || 'Não foi possível salvar a lista.'); return data; })
+        .then(async data => {
+          await carregarListasSalvas();
+          feedback.textContent = `Lista “${data.nome}” salva com ${data.total} contato(s).`;
+          feedback.className = 'feedback';
+        })
+        .catch(error => { feedback.textContent = error.message; feedback.className = 'feedback erro'; });
+      return;
+    }
+    const botao = event.target.closest('[data-remover-pasta]');
+    if (!botao) return;
+    const indice = pastas.findIndex(pasta => pasta.id === Number(botao.dataset.removerPasta));
+    if (indice >= 0) pastas.splice(indice, 1);
+    renderPastas();
+  });
+
+  function adicionarDestinatario(pasta, destinatario, mostrarFeedback = true, atualizarTela = true) {
+    if (!pasta) return false;
+    pasta.destinatarios ||= [];
+    const identidade = destinatario.valor
+      ? `tel:${destinatario.valor}`
+      : `nome:${(destinatario.nome || destinatario.rotulo || '').trim().toLocaleLowerCase()}`;
+    if (pasta.destinatarios.some(item => {
+      const identidadeExistente = item.valor
+        ? `tel:${item.valor}`
+        : `nome:${(item.nome || item.rotulo || '').trim().toLocaleLowerCase()}`;
+      return item.tipo === destinatario.tipo && identidadeExistente === identidade;
+    })) return false;
+    if (pasta.destinatarios.length >= 500) {
+      if (mostrarFeedback) { feedback.textContent = 'O limite é de 500 destinatários por pasta.'; feedback.className = 'feedback erro'; }
+      return false;
+    }
+    pasta.destinatarios.push(destinatario);
+    if (atualizarTela) renderPastas();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    return true;
+  }
+
+  async function carregarListasSalvas() {
+    try {
+      const response = await fetch('/api/listas-contatos/', {headers:{'Accept':'application/json'}});
+      if (!response.ok) return;
+      listasSalvas = await response.json();
+      renderPastas();
+    } catch (_) { /* a lista poderá ser recarregada na próxima abertura */ }
+  }
+  carregarListasSalvas();
+
+  function exibirEstado(estado) {
+    const nomes = {desconectado:'Desconectado', conectando:'Abrindo navegador…', conectado:'WhatsApp Web aberto', enviando:'Enviando', concluido:'Concluído', erro:'Erro'};
+    badge.textContent = nomes[estado.status] || estado.status;
+    badge.className = `badge ${estado.status || ''}`;
+    mensagem.textContent = estado.mensagem || estado.detail || '';
+    btnConectar.disabled = ['conectando','enviando'].includes(estado.status);
+    btnFechar.disabled = ['conectando','enviando'].includes(estado.status);
+    btnEnviar.disabled = estado.status === 'enviando';
+    if (Array.isArray(estado.logs) && estado.logs.length) {
+      logs.replaceChildren(...estado.logs.map(item => {
+        const li = document.createElement('li');
+        li.textContent = `[${item.hora}] ${item.mensagem}`;
+        return li;
+      }));
+      logs.scrollTop = logs.scrollHeight;
+    }
+  }
+
+  async function atualizarEstado() {
+    try {
+      const response = await fetch('/api/whatsapp-web/status/', {headers:{'Accept':'application/json'}});
+      const data = await response.json();
+      if (response.ok) exibirEstado(data);
+    } catch (_) { /* próxima atualização tenta novamente */ }
+  }
+
+  btnConectar.addEventListener('click', async () => {
+    btnConectar.disabled = true;
+    mensagem.textContent = 'Iniciando Chrome e carregando WhatsApp Web…';
+    try {
+      const response = await fetch('/api/whatsapp-web/conectar/', {method:'POST',headers:{'X-CSRFToken':csrf,'Accept':'application/json'}});
+      const data = await response.json();
+      exibirEstado(data);
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o WhatsApp Web.');
+    } catch (error) {
+      feedback.textContent = error.message;
+      feedback.className = 'feedback erro';
+    } finally {
+      await atualizarEstado();
+      btnConectar.disabled = false;
+    }
+  });
+
+  btnFechar.addEventListener('click', async () => {
+    btnFechar.disabled = true;
+    mensagem.textContent = 'Fechando o navegador do WhatsApp Web…';
+    try {
+      const response = await fetch('/api/whatsapp-web/fechar/', {method:'POST',headers:{'X-CSRFToken':csrf,'Accept':'application/json'}});
+      const data = await response.json();
+      exibirEstado(data);
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível fechar o navegador.');
+    } catch (error) {
+      feedback.textContent = error.message;
+      feedback.className = 'feedback erro';
+      await atualizarEstado();
+    }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    btnEnviar.disabled = true;
+    const dados = new FormData();
+    if (!pastas.length) {
+      feedback.textContent = 'Adicione pelo menos uma pasta com fotos.';
+      feedback.className = 'feedback erro';
+      btnEnviar.disabled = false;
+      return;
+    }
+    const envios = [];
+    for (const pasta of pastas) {
+      if (!pasta.destinatarios.length) {
+        feedback.textContent = `Adicione um contato, grupo ou lista salva para a pasta “${pasta.nome}”.`;
+        feedback.className = 'feedback erro';
+        btnEnviar.disabled = false;
+        return;
+      }
+      envios.push({id:String(pasta.id), nome:pasta.nome, destinatarios:pasta.destinatarios.map(({tipo, valor, nome}) => ({tipo, valor, nome: nome || ''})), legenda:pasta.legenda});
+      for (const foto of pasta.imagens) dados.append(`imagens_${pasta.id}`, foto, foto.name);
+    }
+    dados.append('envios', JSON.stringify(envios));
+    try {
+      const response = await fetch('/api/whatsapp-web/enviar/', {method:'POST',headers:{'X-CSRFToken':csrf,'Accept':'application/json'},body:dados});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível iniciar o envio.');
+      feedback.textContent = `Envio iniciado: ${pastas.length} pasta(s). Acompanhe o andamento em Atividade recente.`;
+      exibirEstado({status:'enviando',mensagem:'Envio em andamento.'});
+      form.reset();
+      pastas.length = 0;
+      renderPastas();
+      await atualizarEstado();
+    } catch (error) {
+      feedback.textContent = error.message;
+      feedback.className = 'feedback erro';
+      btnEnviar.disabled = false;
+    }
+  });
+
+  atualizarEstado();
+  window.setInterval(atualizarEstado, 1500);
+})();
+</script>
+{% endverbatim %}
+{% endblock %}

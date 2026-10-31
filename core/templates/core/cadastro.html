@@ -1,0 +1,60 @@
+{% extends "core/base_auth.html" %}
+
+{% block titulo %}Criar conta | FabioConnect CRM{% endblock %}
+
+{% block conteudo %}
+<h1>Criar conta</h1>
+<p class="sub">Sua conta guarda as suas listas de contatos e campanhas, separadas das
+  outras pessoas que usam este computador.</p>
+
+{% if conta_atual %}
+<p class="aviso-conta">Você já está conectado como <strong>{{ conta_atual }}</strong>.
+  <a href="{% url 'core:busca' %}">Continuar no sistema</a></p>
+{% endif %}
+
+{% if erros %}<div class="erros"><ul>{% for item in erros %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post" action="{% url 'core:cadastro' %}" novalidate>
+  {% csrf_token %}
+  <div class="campo">
+    <label for="nome">Nome completo</label>
+    <input id="nome" name="nome" type="text" autocomplete="name" required
+           maxlength="150" value="{{ valores.nome }}" autofocus>
+  </div>
+  <div class="campo">
+    <label for="email">E-mail</label>
+    <input id="email" name="email" type="email" autocomplete="username" required
+           value="{{ valores.email }}">
+  </div>
+  <div class="campo">
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="new-password" required>
+    <small>Pelo menos 8 caracteres, sem ser só números.</small>
+  </div>
+  <div class="campo">
+    <label for="confirmacao">Repita a senha</label>
+    <input id="confirmacao" name="confirmacao" type="password" autocomplete="new-password" required>
+  </div>
+  <button type="submit" class="btn-principal">Criar conta</button>
+</form>
+
+{% if google_configurado %}
+<div class="divisor">ou</div>
+{% if google_navegador %}
+<form method="post" action="{% url 'core:google-comecar' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn-google">
+    {% include "core/_icone_google.html" %}<span>Cadastrar com Google</span>
+  </button>
+</form>
+{% elif google_dispositivo %}
+{% include "core/_google_dispositivo.html" with rotulo="Cadastrar com Google" %}
+{% endif %}
+<p class="dica-google">A conta Google precisa estar entre as contas autorizadas.</p>
+{% endif %}
+
+<p class="link-secundario">Já tem conta? <a href="{% url 'core:entrar' %}">Entrar</a></p>
+{% if acesso_padrao %}
+<p class="link-secundario"><a href="{% url 'core:busca' %}">Continuar sem entrar (acesso padrão)</a></p>
+{% endif %}
+{% endblock %}

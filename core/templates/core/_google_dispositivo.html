@@ -1,0 +1,138 @@
+<button type="button" id="btn-codigo" class="btn-google">
+  {% include "core/_icone_google.html" %}
+  <span>{{ rotulo|default:"Entrar com Google" }}</span>
+</button>
+<div id="bloco-codigo" hidden>
+  <p class="codigo-legenda">Digite este código em
+    <a id="link-google" href="https://www.google.com/device" target="_blank" rel="noopener">google.com/device</a>:</p>
+  <div class="codigo" id="texto-codigo"></div>
+  <div class="acoes">
+    <button type="button" class="secundario" id="btn-copiar">Copiar código</button>
+    <button type="button" class="secundario" id="btn-copiar-link">Copiar link</button>
+    <button type="button" class="secundario" id="btn-novo">Gerar outro</button>
+  </div>
+</div>
+<div class="status" id="status-dispositivo" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const botaoCodigo = document.getElementById('btn-codigo');
+  if (!botaoCodigo) return;
+
+  const csrf = '{{ csrf_token }}';
+  const bloco = document.getElementById('bloco-codigo');
+  const textoCodigo = document.getElementById('texto-codigo');
+  const linkGoogle = document.getElementById('link-google');
+  const status = document.getElementById('status-dispositivo');
+  const botaoCopiar = document.getElementById('btn-copiar');
+  const botaoCopiarLink = document.getElementById('btn-copiar-link');
+  const botaoNovo = document.getElementById('btn-novo');
+
+  let intervalo = 5;
+  let espera = null;
+  let ativo = false;
+
+  function falar(mensagem, tipo) {
+    status.textContent = mensagem || '';
+    status.className = 'status' + (tipo ? ' ' + tipo : '');
+  }
+
+  function parar() {
+    ativo = false;
+    if (espera) { clearTimeout(espera); espera = null; }
+  }
+
+  function agendar() {
+    if (espera) clearTimeout(espera);
+    espera = ativo ? setTimeout(consultar, intervalo * 1000) : null;
+  }
+
+  async function copiar(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (erro) {
+      const campo = document.createElement('textarea');
+      campo.value = texto;
+      document.body.appendChild(campo);
+      campo.select();
+      let copiou = false;
+      try { copiou = document.execCommand('copy'); } catch (_) {}
+      campo.remove();
+      return copiou;
+    }
+  }
+
+  async function iniciar() {
+    parar();
+    bloco.hidden = true;
+    falar('Falando com o Google…');
+    let resposta, dados;
+    try {
+      resposta = await fetch('{% url "core:google-dispositivo" %}', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf, 'Accept': 'application/json' },
+      });
+      dados = await resposta.json().catch(() => ({}));
+    } catch (erro) {
+      falar('Sem conexão com o servidor do aplicativo.', 'erro');
+      return;
+    }
+    if (!resposta.ok) {
+      falar(dados.detail || 'Não foi possível gerar o código.', 'erro');
+      return;
+    }
+
+    intervalo = Math.max(2, Number(dados.intervalo) || 5);
+    textoCodigo.textContent = dados.codigo;
+    linkGoogle.href = dados.endereco;
+    linkGoogle.textContent = String(dados.endereco).replace(/^https?:\/\//, '');
+    bloco.hidden = false;
+    falar('Aguardando a confirmação no Google…');
+    ativo = true;
+    agendar();
+  }
+
+  async function consultar() {
+    if (!ativo) return;
+    let dados;
+    try {
+      const resposta = await fetch('{% url "core:google-dispositivo-status" %}', {
+        headers: { 'Accept': 'application/json' },
+      });
+      dados = await resposta.json().catch(() => ({}));
+    } catch (erro) {
+      agendar();
+      return;
+    }
+
+    if (dados.situacao === 'concluido') {
+      parar();
+      falar('Pronto! Entrando como ' + (dados.email || 'sua conta') + '…', 'ok');
+      window.location.href = '{% url "core:busca" %}';
+      return;
+    }
+    if (dados.situacao === 'aguardando') {
+      falar('Aguardando você digitar o código no Google…');
+    } else if (dados.situacao === 'devagar') {
+      intervalo = Math.min(intervalo * 2, 30);
+      falar('O Google pediu para esperar um pouco mais…');
+    } else {
+      parar();
+      bloco.hidden = true;
+      falar(dados.detail || 'Não foi possível concluir a entrada.', 'erro');
+      return;
+    }
+    agendar();
+  }
+
+  botaoCodigo.addEventListener('click', iniciar);
+  botaoNovo.addEventListener('click', iniciar);
+  botaoCopiar.addEventListener('click', async () => {
+    falar(await copiar(textoCodigo.textContent) ? 'Código copiado.' : 'Copie o código acima.');
+  });
+  botaoCopiarLink.addEventListener('click', async () => {
+    falar(await copiar(linkGoogle.href) ? 'Link copiado. Cole no navegador.' : 'Abra o link acima.');
+  });
+})();
+</script>

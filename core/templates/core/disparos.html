@@ -1,0 +1,528 @@
+{% extends "core/base.html" %}
+
+{% block titulo %}Disparos | FabioConnect CRM{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --bg:#f3f4f7; --surface:#fff; --surface-2:#f4f5f9; --border:#e7e9f1; --border-strong:#d7dbe6; --text:#0a0d15; --text-2:#2a3140; --muted:#5b6473; --signal:#10b981; --signal-ink:#057a55; --danger:#e5484d; --warn:#c2740a; --shadow:0 4px 16px -6px rgba(12,17,32,.12),0 1px 2px rgba(12,17,32,.05); --card:var(--surface); --borda:var(--border); --texto:var(--text); --suave:var(--muted); }
+  :root[data-theme="dark"] { --bg:#07090f; --surface:#11141d; --surface-2:#0d101a; --surface-3:#191e29; --border:#1f232f; --border-strong:#2a3040; --text:#e9eef7; --text-2:#c0c9d8; --muted:#96a0b1; --signal:#18cf94; --signal-ink:#5fe6bd; --danger:#f0676b; --warn:#e0962f; --shadow:0 6px 22px -8px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5); }
+  :root.theming,:root.theming * { transition:background-color .2s ease,color .2s ease,border-color .2s ease !important; }
+  main:has(.waba) { max-width:none; padding:0; display:flex; min-height:0; }
+  .waba { flex:1; min-width:0; min-height:calc(100vh - 40px); color:var(--text); font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background-color:var(--bg); background-image:radial-gradient(640px 320px at 6% -6%,color-mix(in srgb,var(--signal) 12%,transparent),transparent 70%),linear-gradient(color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px); background-size:auto,44px 44px,44px 44px; }
+  .topbar { min-height:64px; display:flex; align-items:center; gap:16px; padding:10px 24px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--surface) 92%,transparent); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; flex:none; border-radius:12px; color:#fff; background:linear-gradient(180deg,#16c98c,#0ea372); font-size:22px; }
+  .brand h1 { margin:0; color:var(--text); font-size:16px; line-height:1.2; }
+  .brand p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+  .sp { flex:1; }
+  .iconbtn { width:36px; height:36px; padding:0; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-2); display:grid; place-items:center; cursor:pointer; }
+  .iconbtn:hover { border-color:var(--signal); color:var(--signal-ink); background:var(--surface-2); }
+  .shell { width:min(1120px,100%); margin:0 auto; padding:22px 24px 36px; }
+  .waba button:not(.iconbtn) { padding:8px 14px; border:1px solid transparent; border-radius:9px; color:#fff; font-weight:650; cursor:pointer; }
+  .waba button:not(.iconbtn):not(.secundario) { background:linear-gradient(180deg,#16c98c,#0ea372); }
+  .waba button.secundario { background:var(--surface); color:var(--text-2); border:1px solid var(--border-strong); }
+  .waba button.secundario:hover:not(:disabled) { background:var(--surface-2); border-color:var(--signal); color:var(--signal-ink); }
+  .waba input:not([type=checkbox]),.waba select { color:var(--text); background:var(--surface); border-color:var(--border-strong); border-radius:9px; }
+  .waba input:focus,.waba select:focus { outline:0; border-color:var(--signal); box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 18%,transparent); }
+  .disparos-page .cartao { background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); }
+  .disparos-page h1,.disparos-page h2,.disparos-page h3,.disparos-page strong { color:var(--text); }
+  .disparos-page p,.disparos-page .indicador-label,.disparos-page .campanha p { color:var(--muted); }
+  .disparos-page .aviso { background:color-mix(in srgb,var(--warn) 12%,var(--surface)); color:var(--warn); border:1px solid color-mix(in srgb,var(--warn) 30%,var(--border)); border-radius:10px; }
+  .disparos-page .aviso.ok { background:color-mix(in srgb,var(--signal) 12%,var(--surface)); color:var(--signal-ink); }
+  .disparos-page .badge { background:var(--surface-2); color:var(--text-2); border:1px solid var(--border); }
+  .disparos-page .status-em_andamento { background:color-mix(in srgb,var(--signal) 12%,var(--surface)); color:var(--signal-ink); }
+  .disparos-page .status-pausada { background:color-mix(in srgb,var(--warn) 12%,var(--surface)); color:var(--warn); }
+  .disparos-page .status-falhou,.disparos-page .feedback.erro { color:var(--danger); }
+  .disparos-page .progresso { background:var(--surface-3); }
+  .disparos-page .progresso span { background:linear-gradient(90deg,#16c98c,#0ea372); }
+  .disparos-page .lista-contatos li { background:var(--surface-2); border:1px solid var(--border); border-radius:9px; }
+  .disparos-page .nota-teste { background:color-mix(in srgb,#3b82f6 10%,var(--surface)); color:var(--text-2); border:1px solid var(--border); border-radius:9px; }
+  .disparos-page .campo label,.disparos-page .lista-manual h3 { color:var(--text-2); }
+  .disparos-page .feedback.sucesso { color:var(--signal-ink); }
+  .disparos-page button.btn-encerrar { background:#a32323 !important; box-shadow:none !important; }
+  .disparos-page .lista-contatos button { background:#a32323 !important; }
+  @media(max-width:700px) { .topbar { padding:10px 14px; } .shell { padding:16px 12px 28px; } }
+  .disparos { --verde:#176b42; }
+  .cabecalho { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
+  .cabecalho h1 { margin:0 0 6px; font-size:1.8rem; }
+  .cabecalho p { margin:0; color:var(--suave); }
+  .indicadores { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+  .cartao { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:18px; }
+  .indicador-label { color:var(--suave); font-size:.88rem; }
+  .indicador-valor { display:block; margin-top:5px; font-size:1.65rem; font-weight:700; }
+  .aviso { border-radius:8px; padding:12px 15px; margin-bottom:18px; background:#fff4dc; color:#704d0b; }
+  .aviso.ok { background:#e8f5ec; color:#1b5e20; }
+  .campanhas { display:grid; gap:12px; }
+  .campanha-topo { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+  .campanha h2 { font-size:1.1rem; margin:0 0 5px; }
+  .campanha p { margin:4px 0; color:var(--suave); }
+  .badge { white-space:nowrap; border-radius:999px; padding:4px 10px; background:#eef1ee; font-size:.82rem; }
+  .status-em_andamento { background:#e5f4ea; color:#176b42; }
+  .status-pausada { background:#fff4dc; color:#704d0b; }
+  .status-falhou { color:#a32323; }
+  .progresso { height:8px; background:#e8ece8; border-radius:99px; overflow:hidden; margin:12px 0 7px; }
+  .progresso span { display:block; height:100%; background:#2e7d32; }
+  .vazio { text-align:center; padding:38px 20px; color:var(--suave); }
+  .vazio strong { color:var(--texto); display:block; margin-bottom:6px; }
+  .teste-form { margin:0 0 22px; }
+  .teste-form h2 { margin:0 0 6px; }
+  .teste-form > p { color:var(--suave); margin:0 0 16px; }
+  .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+  .campo { display:flex; flex-direction:column; gap:5px; }
+  .campo label { font-size:.88rem; font-weight:600; }
+  .campo input,.campo select { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:6px; font:inherit; }
+  .input-acoes { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; }
+  .span-2 { grid-column:1/-1; }
+  .confirmacao { display:flex; align-items:flex-start; gap:9px; margin:15px 0; }
+  .confirmacao input { margin-top:4px; }
+  .botoes { display:flex; gap:10px; align-items:center; }
+  .feedback { margin-top:12px; white-space:pre-wrap; }
+  .feedback.erro { color:#a32323; }
+  .feedback.sucesso { color:#176b42; }
+  .nota-teste { margin-top:15px; padding:11px 13px; background:#eef4ff; border-radius:7px; color:#23436e; }
+  .lista-manual { margin-top:14px; padding-top:13px; border-top:1px solid var(--borda); }
+  .lista-cabecalho { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:9px; }
+  .lista-manual h3 { margin:0; font-size:1rem; }
+  .lista-contatos { list-style:none; padding:0; margin:0; display:grid; gap:7px; }
+  .lista-contatos li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 10px; background:var(--bg); border-radius:6px; }
+  .lista-contatos small { display:block; color:var(--suave); }
+  .lista-contatos button { padding:5px 9px; background:#a32323; }
+  .sem-variaveis { color:var(--suave); font-size:.9rem; }
+  .acoes-campanha { display:flex; justify-content:flex-end; margin-top:12px; }
+  .btn-encerrar { background:#a32323; }
+  .btn-encerrar:hover:not(:disabled) { background:#7f1d1d; }
+  @media(max-width:700px) { .indicadores { grid-template-columns:1fr; } .cabecalho { display:block; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="waba sem-base disparos-page">
+<header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">↗</div><div><h1>Disparos</h1><p>Campanhas e fila de processamento do WhatsApp</p></div></div><div class="sp"></div><button class="iconbtn" id="themeBtn" type="button" aria-label="Alternar tema" title="Alternar tema"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4-1.4"/></svg></button></header>
+<div class="shell">
+<section class="disparos">
+
+  <div class="indicadores">
+    <article class="cartao"><span class="indicador-label">Campanhas</span><strong class="indicador-valor">{{ total_campanhas }}</strong></article>
+    <article class="cartao"><span class="indicador-label">Mensagens aceitas pela Meta nas últimas 24 h</span><strong class="indicador-valor">{{ enviados_24h }}{% if limite_24h %} <small style="font-size:.9rem;color:var(--suave)">/ {{ limite_24h }}</small>{% endif %}</strong></article>
+    <article class="cartao"><span class="indicador-label">Integração WhatsApp</span><strong class="indicador-valor" style="font-size:1.2rem">{% if whatsapp_configurado %}Configurada{% else %}Pendente{% endif %}</strong></article>
+  </div>
+
+  {% if not whatsapp_configurado %}<div class="aviso">Configure <code>WHATSAPP_ACCESS_TOKEN</code> e <code>WHATSAPP_PHONE_NUMBER_ID</code> no ambiente para iniciar campanhas.</div>{% endif %}
+  <section class="cartao teste-form">
+    <h2>Enviar mensagem de teste</h2>
+    <p>Informe um número e adicione-o à lista. Revise os contatos na tela antes de iniciar a campanha.</p>
+    {% if not templates_configurados %}<div class="aviso">Configure <code>WHATSAPP_WABA_ID</code> para carregar os templates aprovados da conta.</div>{% endif %}
+    <form id="form-teste-disparo" data-intervalo-ms="{{ intervalo_disparos_ms }}">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="campo"><label for="teste-campanha">Nome da campanha</label><input id="teste-campanha" name="nome_campanha" required maxlength="120" value="Teste WhatsApp"></div>
+        <div class="campo"><label for="teste-template">Template aprovado</label><select id="teste-template" required><option value="">Carregando templates…</option></select></div>
+        <div class="campo"><label for="listas-salvas">Selecionar lista salva</label><select id="listas-salvas"><option value="">Selecione pelo nome…</option></select></div>
+        <div class="campo"><label for="nome-lista">Nome da lista atual</label><div class="input-acoes"><input id="nome-lista" maxlength="120" placeholder="Ex.: Produtores de Goiás"><button class="secundario" id="salvar-lista" type="button">Salvar lista</button></div></div>
+        <div class="campo span-2" id="feedback-lista" role="status" aria-live="polite"></div>
+        <div class="campo" id="grupo-telefone"><label for="teste-telefone">Número de destino</label><div class="input-acoes"><input id="teste-telefone" name="telefone" type="tel" placeholder="5511999999999" required><button class="secundario" id="adicionar-contato" type="button">Adicionar à lista</button></div></div>
+        <div class="campo" id="grupo-nome"><label for="teste-nome">Nome para variáveis do template</label><input id="teste-nome" name="nome" maxlength="120" value="Cliente teste"></div>
+        <div class="campo" id="grupo-cnpj"><label for="teste-cnpj">CNPJ (opcional)</label><input id="teste-cnpj" name="cnpj" maxlength="20"></div>
+        <div class="campo" id="grupo-cidade"><label for="teste-cidade">Cidade (opcional)</label><input id="teste-cidade" name="cidade" maxlength="120"></div>
+        <div class="campo span-2" id="campos-variaveis"><span class="sem-variaveis">Selecione um template para ver as variáveis do corpo.</span></div>
+      </div>
+      <div class="lista-manual" id="painel-lista-manual" hidden>
+        <div class="lista-cabecalho"><h3>Contatos adicionados (<span id="contagem-contatos">0</span>)</h3><button class="secundario" id="limpar-lista" type="button">Limpar lista</button></div>
+        <ul class="lista-contatos" id="lista-contatos-adicionados"></ul>
+      </div>
+      <label class="confirmacao"><input type="checkbox" name="confirmou_optin" required><span>Confirmo que este número autorizou receber a mensagem de teste (opt-in).</span></label>
+      <div class="botoes"><button id="btn-enviar-teste" type="submit">Criar campanha e enviar teste</button></div>
+      <div id="feedback-teste" class="feedback" role="status" aria-live="polite"></div>
+      <div class="nota-teste">Sem contatos adicionados, o formulário envia para o número informado. Com contatos na lista, a campanha usa somente os números exibidos acima. Em modo de teste da Meta, os telefones de destino precisam estar autorizados no app da Meta.</div>
+    </form>
+  </section>
+  {% if campanhas %}
+    <h2>Campanhas</h2>
+    <div class="campanhas">
+      {% for campanha in campanhas %}
+        {% with resumo=campanha.resumo_disparos %}
+        <article class="cartao campanha">
+          <div class="campanha-topo">
+            <div><h2>{{ campanha.nome }}</h2><p>Template: <strong>{{ campanha.template_nome }}</strong> ({{ campanha.template_idioma }})</p><p>Criada em {{ campanha.criada_em|date:"d/m/Y H:i" }}</p></div>
+            <span class="badge status-{{ campanha.status }}">{{ campanha.get_status_display }}</span>
+          </div>
+          <div class="progresso" aria-label="Progresso de envios"><span style="width:{% widthratio resumo.enviado resumo.total 100 %}%"></span></div>
+          <p>{{ resumo.enviado }} enviados · {{ resumo.pendente }} pendentes · {{ resumo.falhou }} falhas · {{ resumo.ignorado }} ignorados{% if resumo.enviando %} · {{ resumo.enviando }} em envio{% endif %}</p>
+          {% if campanha.motivo_pausa %}<p class="status-falhou">{{ campanha.motivo_pausa }}</p>{% endif %}
+          {% if campanha.status == "em_andamento" and resumo.pendente %}
+            <div class="acoes-campanha"><button type="button" data-continuar-campanha="{{ campanha.id }}" data-total="{{ resumo.total }}">Continuar envio ({{ resumo.pendente }} pendentes)</button></div>
+          {% endif %}
+          {% if campanha.status == "rascunho" or campanha.status == "em_andamento" or campanha.status == "pausada" %}
+            <div class="acoes-campanha"><button class="btn-encerrar" type="button" data-encerrar-campanha="{{ campanha.id }}">Encerrar campanha</button></div>
+          {% endif %}
+        </article>
+        {% endwith %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="cartao vazio"><strong>Nenhuma campanha ainda</strong>Crie campanhas pela API em <code>/api/campanhas/</code> para acompanhar os disparos aqui.</div>
+  {% endif %}
+</section>
+</div>
+</div>
+<script>
+(() => {
+  let theme = 'dark';
+  try { theme = localStorage.getItem('wabaEvid.theme') === 'light' ? 'light' : 'dark'; } catch (_) {}
+  document.documentElement.dataset.theme = theme;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.add('theming');
+    document.documentElement.dataset.theme = theme;
+    window.setTimeout(() => document.documentElement.classList.remove('theming'), 260);
+    try { localStorage.setItem('wabaEvid.theme', theme); } catch (_) {}
+  });
+})();
+</script>
+{% verbatim %}
+<script>
+(() => {
+  const form = document.getElementById('form-teste-disparo');
+  const select = document.getElementById('teste-template');
+  const varsBox = document.getElementById('campos-variaveis');
+  const feedback = document.getElementById('feedback-teste');
+  const submit = document.getElementById('btn-enviar-teste');
+  const contatosManuais = [];
+  const painelListaManual = document.getElementById('painel-lista-manual');
+  const listaManual = document.getElementById('lista-contatos-adicionados');
+  const listasSalvas = document.getElementById('listas-salvas');
+  const nomeLista = document.getElementById('nome-lista');
+  const feedbackLista = document.getElementById('feedback-lista');
+  let listaAtivaId = null;
+  let listaAlterada = false;
+  let estadoRestaurado = false;
+  const intervaloEnvioMs = Number(form.dataset.intervaloMs) || 1000;
+  let templates = [];
+  const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+  const api = '/api/campanhas/';
+  const csrfToken = document.querySelector('#form-teste-disparo [name=csrfmiddlewaretoken]').value;
+
+  function atualizarModoDestinatarios() {
+    painelListaManual.hidden = contatosManuais.length === 0;
+    document.getElementById('teste-telefone').required = contatosManuais.length === 0;
+    submit.textContent = contatosManuais.length
+      ? `Criar campanha e enviar lista (${contatosManuais.length})`
+      : 'Criar campanha e enviar teste';
+  }
+
+  function renderListaManual() {
+    listaManual.replaceChildren();
+    contatosManuais.forEach((contato, indice) => {
+      const item = document.createElement('li');
+      const detalhes = document.createElement('div');
+      const telefone = document.createElement('strong');
+      telefone.textContent = contato.telefone;
+      detalhes.append(telefone);
+      const complemento = [contato.nome, contato.cnpj, contato.cidade].filter(Boolean).join(' · ');
+      if (complemento) {
+        const linha = document.createElement('small');
+        linha.textContent = complemento;
+        detalhes.append(linha);
+      }
+      const remover = document.createElement('button');
+      remover.type = 'button';
+      remover.dataset.removerContato = String(indice);
+      remover.setAttribute('aria-label', `Excluir contato ${contato.telefone} da lista`);
+      remover.textContent = 'Excluir';
+      item.append(detalhes, remover);
+      listaManual.append(item);
+    });
+    document.getElementById('contagem-contatos').textContent = String(contatosManuais.length);
+    atualizarModoDestinatarios();
+  }
+
+  function guardarEstadoLista() {
+    try {
+      sessionStorage.setItem('disparos.listaAtiva', JSON.stringify({
+        contatos: contatosManuais,
+        id: listaAtivaId,
+        nome: nomeLista.value,
+        alterada: listaAlterada,
+      }));
+    } catch (_) { /* armazenamento de sessão pode estar desativado */ }
+  }
+
+  async function selecionarLista(id, confirmarAlteracoes = true) {
+    if (!id) return;
+    if (confirmarAlteracoes && listaAlterada && !window.confirm('Descartar as alterações não salvas e abrir outra lista?')) {
+      listasSalvas.value = listaAtivaId || '';
+      return;
+    }
+    try {
+      const resposta = await fetch(`/api/listas-contatos/${id}/`, {headers:{'Accept':'application/json'}});
+      const dados = await resposta.json();
+      if (!resposta.ok) throw new Error(dados.detail || 'Não foi possível abrir a lista.');
+      contatosManuais.splice(0, contatosManuais.length, ...dados.contatos);
+      listaAtivaId = dados.id;
+      nomeLista.value = dados.nome;
+      listaAlterada = false;
+      localStorage.setItem('disparos.listaAtivaId', String(dados.id));
+      feedbackLista.textContent = `Lista “${dados.nome}” carregada (${dados.contatos.length} contatos).`;
+      renderListaManual();
+      guardarEstadoLista();
+    } catch (error) {
+      feedbackLista.textContent = error.message;
+    }
+  }
+
+  async function carregarListasSalvas() {
+    try {
+      const resposta = await fetch('/api/listas-contatos/', {headers:{'Accept':'application/json'}});
+      const listas = await resposta.json();
+      if (!resposta.ok) throw new Error(listas.detail || 'Não foi possível carregar as listas salvas.');
+      listasSalvas.replaceChildren(new Option('Selecione pelo nome…', ''));
+      listas.forEach(lista => listasSalvas.add(new Option(`${lista.nome} (${lista.total})`, String(lista.id))));
+      if (estadoRestaurado && listaAtivaId) {
+        listasSalvas.value = String(listaAtivaId);
+      } else {
+        const idAnterior = localStorage.getItem('disparos.listaAtivaId');
+        if (idAnterior && listas.some(lista => String(lista.id) === idAnterior)) {
+          listasSalvas.value = idAnterior;
+          await selecionarLista(idAnterior, false);
+        }
+      }
+    } catch (error) {
+      feedbackLista.textContent = error.message;
+    }
+  }
+
+  async function salvarListaAtual() {
+    const nome = nomeLista.value.trim();
+    if (!nome) {
+      feedbackLista.textContent = 'Informe um nome para salvar esta lista.';
+      nomeLista.focus();
+      return;
+    }
+    if (!contatosManuais.length && !listaAtivaId) {
+      feedbackLista.textContent = 'Adicione ao menos um número antes de salvar uma lista nova.';
+      return;
+    }
+    try {
+      const dados = await postarJson('/api/listas-contatos/', {
+        id: listaAtivaId,
+        nome,
+        contatos: contatosManuais,
+      });
+      listaAtivaId = dados.id;
+      listaAlterada = false;
+      document.getElementById('salvar-lista').textContent = 'Atualizar lista';
+      localStorage.setItem('disparos.listaAtivaId', String(dados.id));
+      feedbackLista.textContent = `Lista “${dados.nome}” salva com ${dados.total} contatos.`;
+      await carregarListasSalvas();
+      listasSalvas.value = String(dados.id);
+      guardarEstadoLista();
+    } catch (error) {
+      feedbackLista.textContent = error.message;
+    }
+  }
+
+  async function postarJson(url, dados) {
+    const resposta = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken,'Accept':'application/json'}, body:JSON.stringify(dados)});
+    const corpo = await resposta.json();
+    if (!resposta.ok) throw new Error(corpo.detail || JSON.stringify(corpo));
+    return corpo;
+  }
+
+  async function processarLista(campanhaId, total, adicionados) {
+    while (true) {
+      const dados = await postarJson(`${api}${campanhaId}/processar-proximo/`, {});
+      const resumo = dados.resumo || {};
+      feedback.textContent = `Processando campanha: ${resumo.enviado || 0} de ${adicionados} enviados; ${resumo.pendente || 0} pendentes; ${resumo.falhou || 0} falhas; ${resumo.ignorado || 0} ignorados.`;
+      if (dados.resultado === 'limite_24h') throw new Error('O limite de envios das últimas 24 horas foi atingido. A campanha permanece salva.');
+      if (dados.status === 'pausada') throw new Error(dados.motivo_pausa || 'A campanha foi pausada pela Meta.');
+      if (dados.status === 'cancelada') throw new Error('A campanha foi encerrada.');
+      if (dados.status === 'concluida' || dados.resultado === 'concluido') break;
+      let espera = Math.max(250, intervaloEnvioMs);
+      if (dados.resultado === 'aguardando_tentativa' && dados.proxima_tentativa) {
+        espera = Math.max(1000, Math.min(30000, new Date(dados.proxima_tentativa).getTime() - Date.now()));
+      }
+      await new Promise(resolve => window.setTimeout(resolve, espera));
+    }
+    feedback.textContent = `Campanha concluída: ${total} contatos recebidos, ${adicionados} adicionados à campanha.`;
+    feedback.className = 'feedback sucesso';
+    window.setTimeout(() => window.location.reload(), 1800);
+  }
+
+  document.querySelectorAll('[data-continuar-campanha]').forEach(button => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      feedback.textContent = 'Retomando o processamento da campanha…';
+      feedback.className = 'feedback';
+      try {
+        const total = Number(button.dataset.total) || 0;
+        await processarLista(button.dataset.continuarCampanha, total, total);
+      } catch (error) {
+        feedback.textContent = error.message;
+        feedback.className = 'feedback erro';
+        button.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-encerrar-campanha]').forEach(button => {
+    button.addEventListener('click', async () => {
+      if (!window.confirm('Encerrar esta campanha? Destinatários pendentes serão ignorados. Um envio já em processamento pode concluir.')) return;
+      button.disabled = true;
+      button.textContent = 'Encerrando…';
+      try {
+        const response = await fetch(`${api}${button.dataset.encerrarCampanha}/cancelar/`, {
+          method:'POST', headers:{'X-CSRFToken':csrfToken,'Accept':'application/json'}
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || 'Não foi possível encerrar a campanha.');
+        window.location.reload();
+      } catch (error) {
+        window.alert(error.message);
+        button.disabled = false;
+        button.textContent = 'Encerrar campanha';
+      }
+    });
+  });
+
+  function mostrarVariaveis(template) {
+    const body = (template?.components || []).find(c => c.type === 'BODY');
+    const count = (body?.text || '').match(/\{\{\s*\d+\s*\}\}/g)?.length || 0;
+    if (!count) {
+      varsBox.innerHTML = '<span class="sem-variaveis">Este template não tem variáveis no corpo.</span>';
+      return [];
+    }
+    varsBox.innerHTML = '<strong>Variáveis do corpo (na ordem do template)</strong>' + Array.from({length: count}, (_, i) => `
+      <div class="campo"><label for="variavel-${i}">{{${i + 1}}}</label><select id="variavel-${i}" class="variavel-campo">
+        <option value="nome">Nome do destinatário</option><option value="cnpj">CNPJ</option><option value="cidade">Cidade</option>
+      </select></div>`).join('');
+    return [...varsBox.querySelectorAll('.variavel-campo')];
+  }
+
+  fetch('/api/templates-disparo/', {headers:{'Accept':'application/json'}})
+    .then(async r => { const data = await r.json(); if (!r.ok) throw new Error(data.detail || 'Não foi possível carregar os templates.'); return data; })
+    .then(data => {
+      templates = data.filter(t => t.status === 'APPROVED');
+      select.replaceChildren(new Option('Selecione um template', ''));
+      templates.forEach((t, i) => select.add(new Option(`${t.name} (${t.language})`, String(i))));
+      if (!templates.length) feedback.textContent = 'Nenhum template aprovado foi encontrado nesta WABA.';
+    })
+    .catch(err => { select.innerHTML = '<option value="">Falha ao carregar templates</option>'; feedback.textContent = err.message; feedback.className = 'feedback erro'; });
+
+  select.addEventListener('change', () => mostrarVariaveis(templates[Number(select.value)]));
+  listasSalvas.addEventListener('change', () => selecionarLista(listasSalvas.value));
+  document.getElementById('salvar-lista').addEventListener('click', salvarListaAtual);
+  nomeLista.addEventListener('input', () => {
+    if (listaAtivaId) listaAlterada = true;
+    guardarEstadoLista();
+  });
+  document.getElementById('adicionar-contato').addEventListener('click', () => {
+    const telefone = form.telefone.value.trim();
+    if (!telefone) {
+      feedback.textContent = 'Informe um número de destino antes de adicioná-lo à lista.';
+      feedback.className = 'feedback erro';
+      form.telefone.focus();
+      return;
+    }
+    if (contatosManuais.length >= 5000) {
+      feedback.textContent = 'O limite é de 5.000 contatos por campanha.';
+      feedback.className = 'feedback erro';
+      return;
+    }
+    contatosManuais.push({
+      telefone,
+      nome: form.nome.value.trim(),
+      cnpj: form.cnpj.value.trim(),
+      cidade: form.cidade.value.trim(),
+    });
+    listaAlterada = true;
+    form.telefone.value = '';
+    form.nome.value = '';
+    form.cnpj.value = '';
+    form.cidade.value = '';
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    renderListaManual();
+    guardarEstadoLista();
+    feedbackLista.textContent = listaAtivaId ? 'Contato adicionado. Salve a lista para manter a alteração.' : 'Contato adicionado à lista atual.';
+    form.telefone.focus();
+  });
+  listaManual.addEventListener('click', event => {
+    const remover = event.target.closest('[data-remover-contato]');
+    if (!remover) return;
+    contatosManuais.splice(Number(remover.dataset.removerContato), 1);
+    listaAlterada = true;
+    renderListaManual();
+    guardarEstadoLista();
+    feedbackLista.textContent = listaAtivaId ? 'Contato excluído. Salve a lista para manter a alteração.' : 'Contato excluído da lista atual.';
+  });
+  document.getElementById('limpar-lista').addEventListener('click', () => {
+    if (!window.confirm('Limpar os contatos da lista que está na tela?')) return;
+    contatosManuais.length = 0;
+    listaAlterada = true;
+    renderListaManual();
+    guardarEstadoLista();
+    feedbackLista.textContent = listaAtivaId ? 'Lista limpa na tela. Salve para manter a lista salva vazia.' : 'Lista de contatos limpa.';
+    feedback.textContent = 'Lista de contatos limpa.';
+    feedback.className = 'feedback';
+  });
+  try {
+    const estado = JSON.parse(sessionStorage.getItem('disparos.listaAtiva') || 'null');
+    if (estado && Array.isArray(estado.contatos)) {
+      contatosManuais.push(...estado.contatos);
+      listaAtivaId = estado.id || null;
+      nomeLista.value = estado.nome || '';
+      listaAlterada = Boolean(estado.alterada);
+      estadoRestaurado = true;
+      if (listaAtivaId) document.getElementById('salvar-lista').textContent = 'Atualizar lista';
+      if (listaAlterada) feedbackLista.textContent = 'Há alterações não salvas nesta lista.';
+      renderListaManual();
+    }
+  } catch (_) { /* sessão sem dados válidos */ }
+  carregarListasSalvas();
+  atualizarModoDestinatarios();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    submit.disabled = true;
+    try {
+      const template = templates[Number(select.value)];
+      if (!template) throw new Error('Selecione um template aprovado.');
+      let listaContatos;
+      if (contatosManuais.length) {
+        listaContatos = [...contatosManuais];
+      } else {
+        listaContatos = [{telefone:form.telefone.value,nome:form.nome.value,cnpj:form.cnpj.value,cidade:form.cidade.value}];
+      }
+      const variaveis = [...varsBox.querySelectorAll('.variavel-campo')].map(el => el.value);
+      const campanhaResp = await fetch(api, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'Accept':'application/json'}, body:JSON.stringify({nome:form.nome_campanha.value.trim(),template_nome:template.name,template_idioma:template.language,variaveis,valor_padrao:'cliente'})});
+      const campanha = await campanhaResp.json();
+      if (!campanhaResp.ok) throw new Error(JSON.stringify(campanha, null, 2));
+      feedback.textContent = `Adicionando ${listaContatos.length} contato(s) à campanha…`;
+      const contatos = await postarJson(`${api}${campanha.id}/destinatarios/`, {contatos:listaContatos});
+      if (!contatos.adicionados) throw new Error(`Nenhum contato válido foi adicionado. Inválidos: ${contatos.invalidos}; duplicados: ${contatos.duplicados}; opt-out: ${contatos.opt_out}.`);
+      if (listaContatos.length > 1) {
+        await postarJson(`${api}${campanha.id}/iniciar/`, {confirmou_optin:true});
+        feedback.className = 'feedback';
+        await processarLista(campanha.id, contatos.recebidos, contatos.adicionados);
+      } else {
+        const envio = await postarJson(`${api}${campanha.id}/enviar-teste/`, {confirmou_optin:true});
+        if (envio.resultado !== 'enviado') {
+          const detalhe = envio.destinatario?.erro_mensagem || envio.campanha?.motivo_pausa || envio.resultado;
+          throw new Error(`A Meta não confirmou o envio: ${detalhe}`);
+        }
+        feedback.textContent = `Mensagem de teste enviada pela Cloud API. Campanha “${campanha.nome}” concluída.`;
+        feedback.className = 'feedback sucesso';
+        window.setTimeout(() => window.location.reload(), 1800);
+      }
+    } catch (err) {
+      feedback.textContent = err.message;
+      feedback.className = 'feedback erro';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+})();
+</script>
+{% endverbatim %}
+{% endblock %}

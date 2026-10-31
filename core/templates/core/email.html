@@ -1,0 +1,571 @@
+{% extends "core/base.html" %}
+
+{% block titulo %}E-mail | FabioConnect CRM{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --bg:#f3f4f7; --surface:#fff; --surface-2:#f4f5f9; --border:#e7e9f1; --border-strong:#d7dbe6; --text:#0a0d15; --text-2:#2a3140; --muted:#5b6473; --signal:#10b981; --signal-ink:#057a55; --danger:#e5484d; --warn:#c2740a; --shadow:0 4px 16px -6px rgba(12,17,32,.12),0 1px 2px rgba(12,17,32,.05); }
+  :root[data-theme="dark"] { --bg:#07090f; --surface:#11141d; --surface-2:#0d101a; --border:#1f232f; --border-strong:#2a3040; --text:#e9eef7; --text-2:#c0c9d8; --muted:#96a0b1; --signal:#18cf94; --signal-ink:#5fe6bd; --danger:#f0676b; --warn:#e0962f; --shadow:0 6px 22px -8px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5); }
+  :root.theming,:root.theming * { transition:background-color .2s ease,color .2s ease,border-color .2s ease !important; }
+  main:has(.waba) { max-width:none; padding:0; display:flex; min-height:0; }
+  .waba { flex:1; min-width:0; min-height:calc(100vh - 40px); color:var(--text); font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background-color:var(--bg); background-image:radial-gradient(640px 320px at 6% -6%,color-mix(in srgb,var(--signal) 12%,transparent),transparent 70%),linear-gradient(color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px); background-size:auto,44px 44px,44px 44px; }
+  .topbar { min-height:64px; display:flex; align-items:center; gap:16px; padding:10px 24px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--surface) 92%,transparent); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; flex:none; border-radius:12px; color:#fff; background:linear-gradient(180deg,#16c98c,#0ea372); font-size:20px; }
+  .brand h1 { margin:0; color:var(--text); font-size:16px; line-height:1.2; }
+  .brand p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+  .sp { flex:1; }
+  .iconbtn { width:36px; height:36px; padding:0; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-2); display:grid; place-items:center; cursor:pointer; }
+  .iconbtn:hover { border-color:var(--signal); color:var(--signal-ink); background:var(--surface-2); }
+  .shell { width:min(880px,100%); margin:0 auto; padding:22px 24px 36px; display:grid; gap:16px; }
+  .email-page .cartao { background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:18px; }
+  .email-page h2 { margin:0; font-size:1.05rem; color:var(--text); display:flex; align-items:center; gap:8px; }
+  .email-page p { color:var(--muted); margin:8px 0; }
+  .email-page code { font-size:.85em; background:var(--surface-2); border:1px solid var(--border); border-radius:5px; padding:1px 5px; }
+  .email-page pre { margin:8px 0 0; padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:.82rem; overflow:auto; }
+  .linha-titulo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .link-trocar { color:var(--signal-ink); font-weight:600; text-decoration:none; font-size:.9rem; }
+  .link-trocar:hover { text-decoration:underline; }
+  .badge { display:inline-block; min-width:24px; padding:1px 8px; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); color:var(--text-2); font-size:.8rem; text-align:center; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; max-height:150px; overflow:auto; margin:10px 0 4px; }
+  .chip { padding:3px 9px; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); font-size:.82rem; color:var(--text-2); }
+  .aviso { border-radius:10px; padding:12px 14px; margin:0 0 12px; background:color-mix(in srgb,var(--warn) 12%,var(--surface)); color:var(--warn); border:1px solid color-mix(in srgb,var(--warn) 30%,var(--border)); }
+  .aviso.ok { background:color-mix(in srgb,var(--signal) 12%,var(--surface)); color:var(--signal-ink); border-color:color-mix(in srgb,var(--signal) 32%,var(--border)); }
+  .aviso.erro { background:color-mix(in srgb,var(--danger) 10%,var(--surface)); color:var(--danger); border-color:color-mix(in srgb,var(--danger) 32%,var(--border)); }
+  .email-page .campo { display:flex; flex-direction:column; gap:6px; margin-top:14px; }
+  .email-page .campo label { font-weight:650; color:var(--text-2); font-size:.92rem; }
+  .email-page input[type=text],.email-page input[type=email],.email-page input[type=password],.email-page input[type=number],.email-page select,.email-page textarea { width:100%; padding:10px 11px; border:1px solid var(--border-strong); border-radius:9px; background:var(--surface); color:var(--text); font:inherit; }
+  .email-page textarea { resize:vertical; min-height:180px; }
+  .email-page input:focus,.email-page select:focus,.email-page textarea:focus { outline:0; border-color:var(--signal); box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 18%,transparent); }
+  .smtp-card summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .smtp-card summary::-webkit-details-marker { display:none; }
+  .smtp-titulo { font-size:1.05rem; font-weight:600; color:var(--text); }
+  .selo { font-size:.75rem; font-weight:650; padding:2px 9px; border-radius:999px; border:1px solid var(--border); }
+  .selo.ok { color:var(--signal-ink); background:color-mix(in srgb,var(--signal) 12%,var(--surface)); border-color:color-mix(in srgb,var(--signal) 32%,var(--border)); }
+  .selo.pendente { color:var(--warn); background:color-mix(in srgb,var(--warn) 12%,var(--surface)); border-color:color-mix(in srgb,var(--warn) 30%,var(--border)); }
+  .grade-smtp { display:grid; grid-template-columns:1fr 120px 190px; gap:12px; }
+  @media(max-width:700px) { .grade-smtp { grid-template-columns:1fr; } }
+  .email-page small { color:var(--muted); font-size:.82rem; }
+  .lista-arquivos { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:4px; font-size:.85rem; }
+  .lista-arquivos li { color:var(--text-2); }
+  .lista-arquivos li.ruim { color:var(--danger); }
+  .status-anexos { margin:6px 0 0 !important; font-size:.85rem; min-height:1.2em; }
+  .status-anexos.erro { color:var(--danger) !important; }
+  .botoes { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:18px; }
+  .email-page button:not(.iconbtn) { padding:10px 18px; border:1px solid transparent; border-radius:9px; color:#fff; font-weight:650; cursor:pointer; background:linear-gradient(180deg,#16c98c,#0ea372); }
+  .email-page button:not(.iconbtn):disabled { opacity:.55; cursor:not-allowed; }
+  .email-page button.link-guia { padding:0; border:0; background:none; color:var(--signal-ink); font-size:.85rem; font-weight:600; cursor:pointer; }
+  .email-page button.link-guia:hover { text-decoration:underline; }
+  .rotulo-campo { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .guia-senha { width:min(640px,92vw); max-height:88vh; border:1px solid var(--border); border-radius:16px; padding:0; background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+  .guia-senha::backdrop { background:rgba(3,6,12,.62); }
+  .guia-topo { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border); }
+  .guia-topo h2 { margin:0; font-size:1.05rem; }
+  .guia-corpo { padding:18px 20px; overflow:auto; }
+  .guia-corpo ol { margin:0; padding-left:22px; display:grid; gap:10px; color:var(--text-2); }
+  .guia-corpo li strong { color:var(--text); }
+  .guia-corpo .nota { margin:14px 0 0; font-size:.85rem; color:var(--muted); }
+  .guia-acoes { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; padding:14px 20px; border-top:1px solid var(--border); }
+  .guia-acoes .link-trocar { margin-right:auto; }
+  .linha-lista-email { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 4px; }
+  .form-lista-email { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0; }
+  .form-lista-email label { font-weight:650; color:var(--text-2); font-size:.92rem; }
+  .form-lista-email select { width:auto; min-width:210px; padding:8px 10px; }
+  .form-adicionar-email { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin:14px 0 4px; padding-top:14px; border-top:1px dashed var(--border); }
+  .form-adicionar-email .campo { margin-top:0; flex:1 1 320px; }
+  .form-adicionar-email textarea { min-height:58px; }
+  .form-adicionar-email select { width:auto; min-width:190px; }
+  .campo-lista-destino { flex:0 1 230px !important; }
+  .email-page button.secundario { background:var(--surface); color:var(--text-2); border-color:var(--border-strong); }
+  .email-page button.secundario:hover:not(:disabled) { border-color:var(--signal); color:var(--signal-ink); }
+  .guia-corpo .campo { margin-top:12px; }
+  .guia-corpo .campo[hidden] { display:none; }
+  .guia-corpo .status-lista { margin-top:12px; }
+  .guia-corpo .status-lista.erro { color:var(--danger); }
+  .guia-corpo .status-lista.ok { color:var(--signal-ink); }
+  .dica { font-size:.82rem; color:var(--muted); }
+  .email-page table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.88rem; }
+  .email-page th,.email-page td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .email-page th { color:var(--muted); font-weight:600; }
+  .email-page td.quebra { word-break:break-word; }
+  .vazio { padding:6px 0 2px; }
+  @media(max-width:700px) { .topbar { padding:10px 14px; } .shell { padding:16px 12px 28px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="waba sem-base email-page">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">✉️</div><div><h1>Elaborar e-mail</h1><p>Mensagem para os contatos marcados na Busca</p></div></div>
+  <div class="sp"></div>
+  <button class="iconbtn" id="themeBtn" type="button" aria-label="Alternar tema" title="Alternar tema"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4-1.4"/></svg></button>
+</header>
+
+<div class="shell">
+  {% if erro %}<div class="aviso erro">{{ erro }}</div>{% endif %}
+
+  {% if resultados %}
+  <div class="aviso {% if falharam %}erro{% else %}ok{% endif %}">
+    {% if enviados %}{{ enviados }} e-mail{{ enviados|pluralize }} enviado{{ enviados|pluralize }} com sucesso.{% endif %}
+    {% if falharam %} {{ falharam }} falhou{{ falharam|pluralize }}.{% endif %}
+  </div>
+  {% if falharam %}
+  <section class="cartao">
+    <h2>Falhas no envio</h2>
+    <table>
+      <thead><tr><th>E-mail</th><th>Motivo</th></tr></thead>
+      <tbody>
+        {% for item in resultados %}{% if not item.ok %}
+        <tr><td class="quebra">{{ item.email }}</td><td class="quebra">{{ item.erro }}</td></tr>
+        {% endif %}{% endfor %}
+      </tbody>
+    </table>
+    <p class="dica">Os contatos com falha continuam selecionados abaixo para você tentar de novo.</p>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  <section class="cartao smtp-card">
+    <details {% if not email_configurado or smtp_erro or smtp_salvo %}open{% endif %}>
+      <summary>
+        <span class="smtp-titulo">Configuração de envio (SMTP)</span>
+        {% if email_configurado %}<span class="selo ok">Pronto</span>{% else %}<span class="selo pendente">Pendente</span>{% endif %}
+      </summary>
+      <p class="dica">No Gmail use <code>smtp.gmail.com</code>, porta <code>587</code>, TLS e uma senha de app.</p>
+
+      {% if smtp_salvo %}<div class="aviso ok">Configuração salva. O envio já está liberado.</div>{% endif %}
+      {% if smtp_erro %}<div class="aviso erro">{{ smtp_erro }}</div>{% endif %}
+
+      <form method="post" action="{% url 'core:emails' %}">
+        {% csrf_token %}
+        <input type="hidden" name="acao" value="salvar_smtp">
+        <div class="grade-smtp">
+          <div class="campo">
+            <label for="smtp_host">Servidor</label>
+            <input id="smtp_host" name="smtp_host" type="text" required autocomplete="off"
+                   value="{{ smtp.host }}" placeholder="smtp.gmail.com">
+          </div>
+          <div class="campo">
+            <label for="smtp_porta">Porta</label>
+            <input id="smtp_porta" name="smtp_porta" type="number" min="1" max="65535" required
+                   value="{{ smtp.porta }}">
+          </div>
+          <div class="campo">
+            <label for="smtp_seguranca">Segurança</label>
+            <select id="smtp_seguranca" name="smtp_seguranca">
+              <option value="tls" {% if smtp.seguranca == "tls" %}selected{% endif %}>TLS (587)</option>
+              <option value="ssl" {% if smtp.seguranca == "ssl" %}selected{% endif %}>SSL (465)</option>
+              <option value="nenhuma" {% if smtp.seguranca == "nenhuma" %}selected{% endif %}>Sem criptografia</option>
+            </select>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="smtp_usuario">Usuário</label>
+          <input id="smtp_usuario" name="smtp_usuario" type="text" required autocomplete="username"
+                 value="{{ smtp.usuario }}" placeholder="seuemail@gmail.com">
+        </div>
+        <div class="campo">
+          <div class="rotulo-campo">
+            <label for="smtp_senha">Senha de app</label>
+            <button type="button" class="link-guia" id="btn-guia-senha">Como criar?</button>
+          </div>
+          <input id="smtp_senha" name="smtp_senha" type="password" autocomplete="new-password"
+                 {% if not smtp.tem_senha %}required{% endif %}
+                 placeholder="{% if smtp.tem_senha %}Senha já salva — deixe em branco para manter{% else %}Senha de app do provedor{% endif %}">
+        </div>
+        <div class="campo">
+          <label for="smtp_remetente">Remetente (opcional)</label>
+          <input id="smtp_remetente" name="smtp_remetente" type="text" autocomplete="off"
+                 value="{{ smtp.remetente }}" placeholder="FabioConnect CRM <seuemail@gmail.com>">
+        </div>
+        <div class="botoes">
+          <button type="submit">Salvar configuração</button>
+          <span class="dica">A senha fica salva apenas neste computador.</span>
+        </div>
+      </form>
+    </details>
+  </section>
+
+  <section class="cartao">
+    <div class="linha-titulo">
+      <h2>Destinatários <span class="badge">{{ total }}</span></h2>
+      <a class="link-trocar" href="{% url 'core:busca' %}">Escolher na Busca</a>
+    </div>
+
+    {% if lista_aplicada %}
+    <div class="aviso ok">Lista “{{ lista_aplicada }}” carregada nos destinatários.</div>
+    {% endif %}
+
+    {% if adicionados is not None %}
+    <div class="aviso {% if adicionados %}ok{% else %}erro{% endif %}">
+      {% if adicionados %}
+        {{ adicionados }} e-mail{{ adicionados|pluralize }} adicionado{{ adicionados|pluralize }} aos destinatários.
+      {% else %}
+        Nenhum e-mail novo foi adicionado.
+      {% endif %}
+      {% if ignorados %} {{ ignorados }} já estava{{ ignorados|pluralize }} na lista.{% endif %}
+      {% if invalidos %} {{ invalidos }} endereço{{ invalidos|pluralize }} inválido{{ invalidos|pluralize }} ignorado{{ invalidos|pluralize }}.{% endif %}
+      {% if lista_destino_nome %} Também salvo na lista “{{ lista_destino_nome }}”.{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="linha-lista-email">
+      {% if listas_email %}
+      <form method="post" action="{% url 'core:emails' %}" class="form-lista-email" id="form-usar-lista">
+        {% csrf_token %}
+        <input type="hidden" name="acao" value="carregar_lista">
+        <label for="lista_email_id">Lista salva</label>
+        <select id="lista_email_id" name="lista_id" required>
+          <option value="">Escolha uma lista…</option>
+          {% for lista in listas_email %}
+          <option value="{{ lista.id }}">{{ lista.nome }} ({{ lista.total }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Usar lista</button>
+      </form>
+      {% endif %}
+      <button type="button" class="secundario" id="btn-salvar-selecao-lista"
+              {% if not total %}disabled{% endif %}>Salvar seleção como lista</button>
+    </div>
+
+    <form method="post" action="{% url 'core:emails' %}" class="form-adicionar-email" id="form-adicionar-email">
+      {% csrf_token %}
+      <input type="hidden" name="acao" value="adicionar_emails">
+      <div class="campo">
+        <label for="emails_novos">Adicionar e-mails</label>
+        <textarea id="emails_novos" name="emails" rows="2" required
+                  placeholder="email@exemplo.com, outro@exemplo.com — separe por vírgula, ponto e vírgula ou linha"></textarea>
+      </div>
+      {% if listas_email %}
+      <div class="campo campo-lista-destino">
+        <label for="lista_destino">Salvar também em</label>
+        <select id="lista_destino" name="lista_id">
+          <option value="">Nenhuma lista</option>
+          {% for lista in listas_email %}
+          <option value="{{ lista.id }}">{{ lista.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <button type="submit" class="secundario">Adicionar</button>
+    </form>
+
+    {% if total %}
+      <p class="resumo">Servidor: <code>{{ servidor }}</code> · Remetente: <code>{{ remetente }}</code></p>
+      <div class="chips">
+        {% for email in destinatarios %}<span class="chip">{{ email }}</span>{% endfor %}
+      </div>
+
+      {% if acima_do_limite %}
+      <div class="aviso erro">Selecione no máximo {{ max_destinatarios }} destinatários por envio.</div>
+      {% endif %}
+
+      {% if not email_configurado %}
+      <div class="aviso">Preencha a configuração SMTP acima para liberar o envio.</div>
+      {% endif %}
+
+      <form id="form-email" method="post" enctype="multipart/form-data" action="{% url 'core:emails' %}"
+            data-configurado="{% if email_configurado %}1{% else %}0{% endif %}">
+        {% csrf_token %}
+        <input type="hidden" name="acao" value="enviar">
+        <div class="campo">
+          <label for="assunto">Assunto</label>
+          <input id="assunto" name="assunto" type="text" maxlength="300" required value="{{ assunto }}">
+        </div>
+        <div class="campo">
+          <label for="corpo">Mensagem</label>
+          <textarea id="corpo" name="corpo" rows="12" required>{{ corpo }}</textarea>
+        </div>
+        <div class="campo">
+          <label for="anexos">Anexos</label>
+          <input id="anexos" name="anexos" type="file" multiple
+                 data-max-arquivo="{{ max_arquivo_mb }}"
+                 data-max-anexos="{{ max_anexos_mb }}"
+                 data-total="{{ total }}">
+          <small>Até {{ max_arquivo_mb }} MB por arquivo e {{ max_anexos_mb }} MB no total.</small>
+          <ul id="lista-anexos" class="lista-arquivos"></ul>
+          <p id="status-anexos" class="status-anexos" role="status" aria-live="polite"></p>
+        </div>
+        <div class="botoes">
+          <button type="submit" id="btn-enviar" {% if not email_configurado or acima_do_limite %}disabled{% endif %}>
+            Enviar para {{ total }} contato{{ total|pluralize }}
+          </button>
+          <span class="dica">Cada contato recebe uma mensagem separada.</span>
+        </div>
+      </form>
+    {% else %}
+      <p class="vazio">Nenhum e-mail selecionado.</p>
+      <p><a class="link-trocar" href="{% url 'core:busca' %}">Volte à Busca e marque os e-mails na primeira coluna da tabela.</a></p>
+    {% endif %}
+  </section>
+
+  <dialog id="guia-senha" class="guia-senha" aria-labelledby="guia-titulo">
+    <div class="guia-topo">
+      <h2 id="guia-titulo">Como criar a senha de app</h2>
+      <button type="button" class="iconbtn" data-fechar-guia aria-label="Fechar guia">✕</button>
+    </div>
+    <div class="guia-corpo">
+      <p class="dica">A senha de app é uma senha de 16 caracteres usada por programas de e-mail. Ela substitui a senha normal apenas no envio — a senha da conta continua valendo para entrar no site.</p>
+      <ol>
+        <li>Entre em <strong>myaccount.google.com</strong> com a conta que vai enviar os e-mails.</li>
+        <li>Abra <strong>Segurança</strong> e ative a <strong>verificação em duas etapas</strong> (é obrigatório).</li>
+        <li>Na mesma tela, procure <strong>Senhas de app</strong> e clique nela.</li>
+        <li>Dê um nome, por exemplo <strong>FabioConnect CRM</strong>, e confirme.</li>
+        <li>Copie a senha de 16 caracteres mostrada (os espaços podem ser ignorados).</li>
+        <li>Cole essa senha no campo <strong>Senha de app</strong> desta tela e clique em <strong>Salvar configuração</strong>.</li>
+      </ol>
+      <p class="nota">Se a opção “Senhas de app” não aparecer, confira se a verificação em duas etapas está ativa e se o administrador da conta (Google Workspace) permite. A senha aparece uma única vez — se perder, gere outra. Outlook, Yahoo e outros provedores têm uma tela equivalente nas configurações de segurança.</p>
+    </div>
+    <div class="guia-acoes">
+      <a class="link-trocar" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">Abrir senhas de app do Google</a>
+      <button type="button" data-fechar-guia>Entendi</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-salvar-selecao" class="guia-senha" aria-labelledby="dlg-salvar-selecao-titulo">
+    <div class="guia-topo">
+      <h2 id="dlg-salvar-selecao-titulo">Salvar destinatários em uma lista</h2>
+      <button type="button" class="iconbtn" data-fechar-salvar aria-label="Fechar">✕</button>
+    </div>
+    <div class="guia-corpo">
+      <p class="dica">A lista fica salva neste computador e pode ser reutilizada em outros envios.</p>
+      <div class="campo" id="campo-salvar-lista-nome">
+        <label for="salvar-lista-nome">Nome da nova lista</label>
+        <input id="salvar-lista-nome" type="text" maxlength="120" placeholder="Ex.: Cooperativas GO">
+      </div>
+      {% if listas_email %}
+      <div class="campo">
+        <label for="salvar-lista-existente">ou adicionar à lista</label>
+        <select id="salvar-lista-existente">
+          <option value="">Nova lista…</option>
+          {% for lista in listas_email %}
+          <option value="{{ lista.id }}">{{ lista.nome }} ({{ lista.total }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <p class="nota status-lista" id="salvar-lista-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="guia-acoes">
+      <button type="button" class="secundario" data-fechar-salvar>Cancelar</button>
+      <button type="button" id="salvar-lista-confirmar">Salvar lista</button>
+    </div>
+  </dialog>
+</div>
+</div>
+{{ destinatarios|json_script:"destinatarios-email" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let theme = 'dark';
+  try { theme = localStorage.getItem('wabaEvid.theme') === 'light' ? 'light' : 'dark'; } catch (_) {}
+  document.documentElement.dataset.theme = theme;
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.add('theming');
+    document.documentElement.dataset.theme = theme;
+    window.setTimeout(() => document.documentElement.classList.remove('theming'), 260);
+    try { localStorage.setItem('wabaEvid.theme', theme); } catch (_) {}
+  });
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const entrada = document.getElementById("anexos");
+  const form = document.getElementById("form-email");
+  if (!entrada || !form) return;
+  const lista = document.getElementById("lista-anexos");
+  const status = document.getElementById("status-anexos");
+  const botao = document.getElementById("btn-enviar");
+  const maxArquivo = Number(entrada.dataset.maxArquivo || 10) * 1024 * 1024;
+  const maxAnexos = Number(entrada.dataset.maxAnexos || 20) * 1024 * 1024;
+  const total = Number(entrada.dataset.total || 0);
+
+  function formatar(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1).replace(".", ",") + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+  }
+
+  function atualizar() {
+    lista.replaceChildren();
+    let soma = 0;
+    let erro = "";
+    Array.from(entrada.files || []).forEach((arquivo) => {
+      soma += arquivo.size;
+      const item = document.createElement("li");
+      item.textContent = arquivo.name + " (" + formatar(arquivo.size) + ")";
+      if (arquivo.size > maxArquivo) {
+        item.className = "ruim";
+        erro = "“" + arquivo.name + "” passa do limite por arquivo.";
+      }
+      lista.appendChild(item);
+    });
+    if (soma > maxAnexos) {
+      erro = "Os anexos somam " + formatar(soma) + "; o limite é " + formatar(maxAnexos) + ".";
+    }
+    const quantidade = (entrada.files || []).length;
+    status.textContent = erro || (quantidade + (quantidade === 1 ? " arquivo, " : " arquivos, ") + formatar(soma));
+    status.classList.toggle("erro", Boolean(erro));
+    botao.disabled = Boolean(erro) || form.dataset.configurado !== "1";
+  }
+
+  entrada.addEventListener("change", atualizar);
+
+  form.addEventListener("submit", (evento) => {
+    if (!window.confirm("Enviar este e-mail para " + total + " contato" + (total === 1 ? "?" : "s?"))) {
+      evento.preventDefault();
+      return;
+    }
+    botao.disabled = true;
+    botao.textContent = "Enviando...";
+  });
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const seguranca = document.getElementById("smtp_seguranca");
+  const porta = document.getElementById("smtp_porta");
+  if (!seguranca || !porta) return;
+  seguranca.addEventListener("change", () => {
+    if (porta.value === "" || porta.value === "587" || porta.value === "465") {
+      porta.value = seguranca.value === "ssl" ? "465" : "587";
+    }
+  });
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const guia = document.getElementById("guia-senha");
+  const abrir = document.getElementById("btn-guia-senha");
+  if (!guia || !abrir) return;
+  abrir.addEventListener("click", () => guia.showModal());
+  guia.querySelectorAll("[data-fechar-guia]").forEach((botao) => {
+    botao.addEventListener("click", () => guia.close());
+  });
+  guia.addEventListener("click", (evento) => {
+    if (evento.target === guia) guia.close();
+  });
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const dados = document.getElementById("destinatarios-email");
+  if (!dados) return;
+  let lista = [];
+  try { lista = JSON.parse(dados.textContent) || []; } catch (_) { return; }
+  try {
+    sessionStorage.setItem(
+      "busca:v1:{{ request.user.pk }}:emails", JSON.stringify(lista)
+    );
+  } catch (_) { /* sem armazenamento: a seleção continua nesta página */ }
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const botaoAbrir = document.getElementById("btn-salvar-selecao-lista");
+  const dialogo = document.getElementById("dlg-salvar-selecao");
+  const dados = document.getElementById("destinatarios-email");
+  if (!botaoAbrir || !dialogo || !dados) return;
+
+  const nome = document.getElementById("salvar-lista-nome");
+  const existente = document.getElementById("salvar-lista-existente");
+  const status = document.getElementById("salvar-lista-status");
+  const confirmar = document.getElementById("salvar-lista-confirmar");
+  const campoNome = document.getElementById("campo-salvar-lista-nome");
+
+  function destinatarios() {
+    try { return JSON.parse(dados.textContent) || []; } catch (_) { return []; }
+  }
+
+  function fechar() { dialogo.close(); }
+
+  botaoAbrir.addEventListener("click", () => {
+    if (!destinatarios().length) return;
+    nome.value = "";
+    if (existente) existente.value = "";
+    if (campoNome) campoNome.hidden = false;
+    status.textContent = "";
+    status.className = "nota status-lista";
+    dialogo.showModal();
+    nome.focus();
+  });
+
+  dialogo.querySelectorAll("[data-fechar-salvar]").forEach((botao) => {
+    botao.addEventListener("click", fechar);
+  });
+  dialogo.addEventListener("click", (evento) => {
+    if (evento.target === dialogo) fechar();
+  });
+
+  if (existente) {
+    existente.addEventListener("change", () => {
+      const usando = Boolean(existente.value);
+      if (campoNome) campoNome.hidden = usando;
+      if (usando) nome.value = "";
+    });
+  }
+
+  confirmar.addEventListener("click", async () => {
+    const listaId = existente ? existente.value : "";
+    const nomeLista = nome.value.trim();
+    if (!listaId && !nomeLista) {
+      status.textContent = "Informe o nome da lista ou escolha uma lista existente.";
+      status.className = "nota status-lista erro";
+      return;
+    }
+    confirmar.disabled = true;
+    status.textContent = "Salvando...";
+    status.className = "nota status-lista";
+    try {
+      const resp = await fetch("{% url 'core:listas-emails' %}", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": "{{ csrf_token }}",
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          lista_id: listaId || null,
+          nome: listaId ? "" : nomeLista,
+          emails: destinatarios(),
+        }),
+      });
+      const resposta = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(resposta.detail || ("Erro " + resp.status + " ao salvar a lista."));
+      }
+      status.textContent = "Lista “" + resposta.nome + "” salva com " + resposta.total + " e-mail(s).";
+      status.className = "nota status-lista ok";
+      window.setTimeout(() => window.location.reload(), 800);
+    } catch (e) {
+      status.textContent = e.message;
+      status.className = "nota status-lista erro";
+    } finally {
+      confirmar.disabled = false;
+    }
+  });
+
+  const formLista = document.getElementById("form-usar-lista");
+  if (formLista) {
+    formLista.addEventListener("submit", (evento) => {
+      const total = Number("{{ total }}");
+      if (total > 0 && !window.confirm(
+        "Substituir os " + total + " destinatários atuais pelos e-mails da lista?"
+      )) {
+        evento.preventDefault();
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}FabioConnect CRM{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --card: #ffffff;
+      --borda: #d5dbd5;
+      --texto: #1f2a1f;
+      --suave: #5d6b5d;
+      --verde: #2e7d32;
+      --verde-escuro: #1b5e20;
+      --sidebar-w: 240px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--texto);
+    }
+
+    /* ---------- layout com sidebar ---------- */
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--verde-escuro);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .sidebar .marca {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .sidebar .marca-nome { display: block; font-size: 1.1rem; font-weight: 700; }
+    .sidebar .marca-descricao { display: block; margin-top: 6px; color: #c8e6c9; font-size: .75rem; line-height: 1.4; font-weight: 400; }
+    .sidebar nav { padding: 12px 8px; flex: 1; overflow-y: auto; }
+    .sidebar .secao {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #a5d6a7;
+      padding: 12px 12px 6px;
+    }
+    .sidebar a.link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      color: #e8f5e9;
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+    .sidebar a.link:hover { background: rgba(255, 255, 255, 0.1); }
+    .sidebar a.link.ativo { background: rgba(255, 255, 255, 0.2); font-weight: 600; }
+    .sidebar .alternador {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      color: #e8f5e9;
+      font-size: 0.95rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .sidebar .alternador:hover { background: rgba(255, 255, 255, 0.1); }
+    .sidebar .alternador input { width: 16px; height: 16px; accent-color: #66bb6a; cursor: pointer; }
+    .sidebar .alternador small { display: block; color: #c8e6c9; font-size: .75rem; }
+    .sidebar .rodape {
+      padding: 12px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.85rem;
+      color: #c8e6c9;
+      overflow-wrap: anywhere;
+    }
+    .sidebar .form-sair { margin: 0; }
+    .sidebar .link-sair {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 2px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #e8f5e9;
+      font-size: 0.95rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .sidebar .link-sair:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .conteudo { flex: 1; min-width: 0; }
+    .barra-mobile {
+      display: none;
+      background: var(--verde-escuro);
+      color: #fff;
+      padding: 10px 16px;
+      align-items: center;
+      gap: 12px;
+    }
+    .barra-mobile button { background: transparent; border: 1px solid rgba(255,255,255,.4); padding: 4px 10px; }
+    main { padding: 20px 24px; max-width: 1600px; margin: 0 auto; }
+
+    @media (max-width: 800px) {
+      .sidebar {
+        position: fixed;
+        z-index: 20;
+        left: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s;
+      }
+      body.menu-aberto .sidebar { transform: translateX(0); }
+      .barra-mobile { display: flex; }
+    }
+
+    /* ---------- componentes comuns ---------- */
+    /* páginas com visual próprio (ex.: whatsapp.html) marcam o contêiner com .sem-base */
+    button:where(:not(.sem-base *)) {
+      background: var(--verde);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:where(:not(.sem-base *)):hover:not(:disabled) { background: var(--verde-escuro); }
+    button:where(:not(.sem-base *)):disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secundario { background: #fff; color: var(--texto); border: 1px solid var(--borda); }
+    button.secundario:hover:not(:disabled) { background: #eef1ee; }
+    input[type="search"], select {
+      padding: 7px 10px;
+      border: 1px solid var(--borda);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="marca">
+        <span class="marca-nome">🔎 FabioConnect CRM</span>
+        <span class="marca-descricao">Prospecção, relacionamento e comunicação comercial</span>
+      </div>
+
+      <nav>
+        <div class="secao">Prospecção</div>
+        <a class="link {% if request.resolver_match.url_name == 'busca' %}ativo{% endif %}"
+           href="{% url 'core:busca' %}">🔍 Busca</a>
+        <a class="link {% if request.resolver_match.url_name == 'disparos' %}ativo{% endif %}"
+           href="{% url 'core:disparos' %}">📣 Disparos</a>
+        <a class="link {% if request.resolver_match.url_name == 'emails' %}ativo{% endif %}"
+           href="{% url 'core:emails' %}">✉️ E-mail</a>
+
+        <div class="secao">Integrações</div>
+        <a class="link {% if request.resolver_match.url_name == 'whatsapp' %}ativo{% endif %}"
+           href="{% url 'core:whatsapp' %}">💬 WhatsApp (Meta)</a>
+        <a class="link {% if request.resolver_match.url_name == 'whatsapp-web' %}ativo{% endif %}"
+           href="{% url 'core:whatsapp-web' %}">🖼️ WhatsApp Web (local)</a>
+
+        <div class="secao">Ferramentas</div>
+        <label class="alternador" for="modo-whatsapp"
+               title="Mostra na Busca um botão para checar se o telefone tem WhatsApp">
+          <input type="checkbox" id="modo-whatsapp">
+          <span>Modo WhatsApp<small>checar número na Busca</small></span>
+        </label>
+
+        <div class="secao">Sistema</div>
+        <a class="link {% if request.resolver_match.url_name == 'entrar' or request.resolver_match.url_name == 'cadastro' %}ativo{% endif %}"
+           href="{% url 'core:entrar' %}">🔐 {% if conta_atual %}Minha conta{% else %}Entrar{% endif %}</a>
+        {% if admin_habilitado %}
+        <a class="link" href="{% url 'admin:index' %}">⚙️ Administração</a>
+        {% endif %}
+        {% if conta_atual %}
+        <form method="post" action="{% url 'core:sair' %}" class="form-sair">
+          {% csrf_token %}
+          <button type="submit" class="link-sair">↩ Sair da conta</button>
+        </form>
+        {% endif %}
+      </nav>
+
+      <div class="rodape">
+        {% if conta_atual %}👤 {{ conta_atual }}{% endif %}
+      </div>
+    </aside>
+
+    <div class="conteudo">
+      <div class="barra-mobile">
+        <button type="button" id="btn-menu" aria-label="Abrir menu">☰</button>
+        <strong>FabioConnect CRM</strong>
+      </div>
+      <main>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("btn-menu");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          document.body.classList.toggle("menu-aberto");
+        });
+      }
+    })();
+
+    // Modo WhatsApp: liga o botão "WhatsApp?" nas tabelas da Busca.
+    (function () {
+      var CHAVE = "fabioconnect.modoWhatsapp";
+      var caixa = document.getElementById("modo-whatsapp");
+      if (!caixa) return;
+      function aplicar(ativo) {
+        document.body.classList.toggle("modo-whatsapp", ativo);
+      }
+      var ativo = false;
+      try { ativo = window.localStorage.getItem(CHAVE) === "1"; } catch (e) {}
+      caixa.checked = ativo;
+      aplicar(ativo);
+      caixa.addEventListener("change", function () {
+        try { window.localStorage.setItem(CHAVE, caixa.checked ? "1" : "0"); } catch (e) {}
+        aplicar(caixa.checked);
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,1301 @@
+{% extends "core/base.html" %}
+
+{% block titulo %}Busca | FabioConnect CRM{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --bg:#f3f4f7; --surface:#fff; --surface-2:#f4f5f9; --border:#e7e9f1; --border-strong:#d7dbe6; --text:#0a0d15; --text-2:#2a3140; --muted:#5b6473; --signal:#10b981; --signal-ink:#057a55; --danger:#e5484d; --shadow:0 4px 16px -6px rgba(12,17,32,.12),0 1px 2px rgba(12,17,32,.05); --card:var(--surface); --borda:var(--border); --texto:var(--text); --suave:var(--muted); }
+  :root[data-theme="dark"] { --bg:#07090f; --surface:#11141d; --surface-2:#0d101a; --border:#1f232f; --border-strong:#2a3040; --text:#e9eef7; --text-2:#c0c9d8; --muted:#96a0b1; --signal:#18cf94; --signal-ink:#5fe6bd; --danger:#f0676b; --shadow:0 6px 22px -8px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5); }
+  :root.theming,:root.theming * { transition:background-color .2s ease,color .2s ease,border-color .2s ease !important; }
+  main:has(.waba) { max-width:none; padding:0; display:flex; min-height:0; }
+  .waba { flex:1; min-width:0; min-height:calc(100vh - 40px); color:var(--text); font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background-color:var(--bg); background-image:radial-gradient(640px 320px at 6% -6%,color-mix(in srgb,var(--signal) 12%,transparent),transparent 70%),linear-gradient(color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 3%,transparent) 1px,transparent 1px); background-size:auto,44px 44px,44px 44px; }
+  .topbar { min-height:64px; display:flex; align-items:center; gap:16px; padding:10px 24px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--surface) 92%,transparent); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; flex:none; border-radius:12px; color:#fff; background:linear-gradient(180deg,#16c98c,#0ea372); }
+  .brand h1 { margin:0; color:var(--text); font-size:16px; line-height:1.2; }
+  .brand p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+  .sp { flex:1; }
+  .iconbtn { width:36px; height:36px; padding:0; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-2); display:grid; place-items:center; cursor:pointer; }
+  .iconbtn:hover { border-color:var(--signal); color:var(--signal-ink); background:var(--surface-2); }
+  .shell { width:min(1500px,100%); margin:0 auto; padding:22px 24px 36px; }
+  .waba button:not(.iconbtn) { padding:8px 14px; border:1px solid transparent; border-radius:9px; color:#fff; font-weight:650; cursor:pointer; }
+  .waba button:not(.iconbtn):not(.secundario) { background:linear-gradient(180deg,#16c98c,#0ea372); }
+  .waba button.secundario { background:var(--surface); color:var(--text-2); border:1px solid var(--border-strong); }
+  .waba button.secundario:hover:not(:disabled) { background:var(--surface-2); border-color:var(--signal); color:var(--signal-ink); }
+  .waba input:not([type=checkbox]),.waba select { color:var(--text); background:var(--surface); border-color:var(--border-strong); border-radius:9px; }
+  .waba input:focus,.waba select:focus { outline:0; border-color:var(--signal); box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 18%,transparent); }
+  .waba .painel,.waba .tabela-wrap { background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); }
+  .waba .lista { border-color:var(--border); border-radius:9px; background:var(--surface); }
+  .waba .lista .item { color:var(--text-2); padding:6px 9px; }
+  .waba .lista .item:hover,.waba tbody tr:hover { background:var(--surface-2); }
+  .waba th,.waba td { border-bottom-color:var(--border); color:var(--text-2); }
+  .waba th { background:var(--surface-2); }
+  .waba tbody tr.atualizado { background:color-mix(in srgb,var(--signal) 12%,var(--surface)); }
+  .waba tbody tr.excluida td:not(.acao) { background:color-mix(in srgb,var(--danger) 12%,var(--surface)); }
+  .waba .msg-linha.ok { color:var(--signal-ink); }
+  .waba .msg-linha.erro,.waba #status.erro { color:var(--danger); }
+  .waba .msg-linha.aviso { color:#c2740a; }
+  @media(max-width:700px) { .topbar { padding:10px 14px; } .shell { padding:16px 12px 28px; } }
+  .filtros {
+    display: grid;
+    grid-template-columns: 1fr 1fr 260px;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .filtros { grid-template-columns: 1fr; } }
+  .painel {
+    background: var(--card);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .painel h2 { margin: 0 0 8px; font-size: 1rem; display: flex; justify-content: space-between; }
+  .painel h2 small { font-weight: normal; color: var(--suave); }
+  .painel input[type="search"] { width: 100%; margin-bottom: 8px; }
+  .lista {
+    height: 160px;
+    overflow-y: auto;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+  }
+  .lista .item {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 4px 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .lista .item:hover { background: #eef5ee; }
+  .lista .item[hidden] { display: none; }
+  .opcoes { display: flex; flex-direction: column; gap: 10px; }
+  .opcoes label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+  .opcoes label.chk { flex-direction: row; align-items: center; gap: 8px; }
+  .opcoes .botoes { display: flex; gap: 8px; margin-top: 4px; }
+  #status { margin: 8px 0; color: var(--suave); min-height: 1.4em; }
+  #status.erro { color: #b71c1c; }
+  .tabela-wrap {
+    overflow-x: auto;
+    background: var(--card);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e6eae6; vertical-align: top; }
+  th { background: #eef2ee; position: sticky; top: 0; white-space: nowrap; }
+  tbody tr:hover { background: #f5faf5; }
+  tbody tr.selecionada { background: color-mix(in srgb, #10b981 18%, transparent); }
+  tbody tr.selecionada:hover { background: color-mix(in srgb, #10b981 28%, transparent); }
+  td.vazio { text-align: center; color: var(--suave); padding: 24px; }
+  .paginacao { display: flex; gap: 16px; justify-content: center; align-items: center; margin-top: 12px; }
+  td.acao { white-space: nowrap; min-width: 150px; }
+  td.acao button { padding: 4px 12px; font-size: 0.85rem; }
+  th.sel, td.sel { width: 36px; text-align: center; padding-left: 6px; padding-right: 6px; }
+  .barra-email { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .barra-email .contagem { color: var(--muted); font-size: .9rem; }
+  .barra-email button:disabled { opacity: .55; cursor: not-allowed; }
+  .msg-linha { font-size: 0.8rem; margin-top: 4px; color: var(--suave); white-space: normal; }
+  .msg-linha.ok { color: var(--verde-escuro); }
+  .msg-linha.aviso { color: #e65100; }
+  .msg-linha.erro { color: #b71c1c; }
+  .btn-wa { display: none; }
+  .linha-telefone { display: flex; flex-direction: column; align-items: flex-start; }
+  .linha-telefone + .linha-telefone { margin-top: 6px; }
+  .waba button.btn-wa {
+    margin-top: 4px;
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    background: var(--surface);
+    color: var(--text-2);
+    border: 1px solid var(--border-strong);
+  }
+  body.modo-whatsapp .waba button.btn-wa { display: inline-flex; align-items: center; }
+  .waba button.btn-wa:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--signal);
+    color: var(--signal-ink);
+  }
+  .waba button.btn-wa[data-estado="sim"] {
+    border-color: var(--signal);
+    color: var(--signal-ink);
+    background: color-mix(in srgb, var(--signal) 12%, var(--surface));
+  }
+  .waba button.btn-wa[data-estado="nao"] { border-color: var(--danger); color: var(--danger); }
+  .waba button.btn-wa[data-estado="erro"] { border-color: #c2740a; color: #c2740a; }
+  .btn-lista { display: none; }
+  .waba button.btn-lista {
+    margin-top: 4px;
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    background: var(--surface);
+    color: var(--text-2);
+    border: 1px solid var(--border-strong);
+  }
+  body.modo-whatsapp .waba button.btn-lista:not([hidden]) { display: inline-flex; align-items: center; }
+  .waba button.btn-lista:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--signal);
+    color: var(--signal-ink);
+  }
+  #dlg-lista, .dialogo-email {
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 18px 20px;
+    width: min(420px, 92vw);
+    background: var(--surface);
+    color: var(--text-2);
+    box-shadow: 0 18px 40px -18px rgba(12,17,32,.45);
+  }
+  #dlg-lista::backdrop, .dialogo-email::backdrop { background: rgba(8, 12, 20, .45); }
+  #dlg-lista h2, .dialogo-email h2 { margin: 0 0 4px; font-size: 1rem; color: var(--text); }
+  #dlg-lista p, .dialogo-email p { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+  #dlg-lista label, .dialogo-email label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.9rem; }
+  #dlg-lista label[hidden], .dialogo-email label[hidden] { display: none; }
+  #dlg-lista select,
+  #dlg-lista input,
+  .dialogo-email select,
+  .dialogo-email input { width: 100%; padding: 6px 8px; }
+  #dlg-lista .dlg-acoes, .dialogo-email .dlg-acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  #dlg-lista .dlg-status, .dialogo-email .dlg-status { margin-top: 10px; font-size: 0.85rem; min-height: 1.2em; }
+  #dlg-lista .dlg-status.ok, .dialogo-email .dlg-status.ok { color: var(--signal-ink); }
+  #dlg-lista .dlg-status.erro, .dialogo-email .dlg-status.erro { color: var(--danger); }
+  tbody tr.atualizado { background: #e8f5e9; }
+  tbody tr.excluida td:not(.acao) { background: #ffebee; color: var(--suave); text-decoration: line-through; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="waba sem-base busca-page">
+<header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">⌕</div><div><h1>Busca de estabelecimentos</h1><p>Filtre por município e CNAE</p></div></div><div class="sp"></div><button class="iconbtn" id="themeBtn" type="button" aria-label="Alternar tema" title="Alternar tema"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4-1.4"/></svg></button></header>
+<div class="shell">
+<section class="filtros">
+  <div class="painel">
+    <h2>Município <small id="cont-municipios">0 selecionados</small></h2>
+    <input type="search" id="busca-municipio" placeholder="Buscar município...">
+    <div class="lista" id="lista-municipios"></div>
+  </div>
+
+  <div class="painel">
+    <h2>CNAE <small id="cont-cnaes">0 selecionados</small></h2>
+    <input type="search" id="busca-cnae" placeholder="Buscar CNAE...">
+    <div class="lista" id="lista-cnaes"></div>
+  </div>
+
+  <div class="painel opcoes">
+    <label>Ordenar por
+      <select id="ordenacao">
+        <option value="municipio">Município</option>
+        <option value="cnae">CNAE</option>
+        <option value="telefone">Telefone</option>
+        <option value="email">E-mail</option>
+      </select>
+    </label>
+    <label>Registros por página
+      <select id="por-pagina">
+        <option value="50">50</option>
+        <option value="100" selected>100</option>
+        <option value="500">500</option>
+        <option value="1000">1000</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="somente-telefone"> Somente telefone</label>
+    <label class="chk"><input type="checkbox" id="somente-email"> Somente e-mail</label>
+    <div class="botoes">
+      <button type="button" id="btn-buscar">Pesquisar</button>
+      <button type="button" id="btn-limpar" class="secundario">Limpar filtros</button>
+    </div>
+  </div>
+</section>
+
+<p id="status"></p>
+
+<div class="tabela-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th class="sel"><input type="checkbox" id="chk-todos" aria-label="Selecionar todos os e-mails desta página" title="Selecionar todos os e-mails desta página"></th>
+        <th>CNPJ</th>
+        <th>Município</th>
+        <th>CNAE</th>
+        <th>Telefone</th>
+        <th>E-mail</th>
+        <th>Bairro</th>
+        <th>UF</th>
+        <th>Ação</th>
+      </tr>
+    </thead>
+    <tbody id="corpo"></tbody>
+  </table>
+</div>
+
+<div class="barra-email" id="barra-email">
+  <span class="contagem" id="cont-emails">Nenhum e-mail selecionado</span>
+  <div class="sp"></div>
+  <button type="button" class="secundario" id="btn-carregar-lista-email">Carregar lista</button>
+  <button type="button" class="secundario" id="btn-salvar-lista-email" disabled>Salvar lista</button>
+  <button type="button" class="secundario" id="btn-pagina-emails" disabled>Selecionar página</button>
+  <button type="button" class="secundario" id="btn-limpar-emails" disabled>Limpar seleção</button>
+  <button type="button" id="btn-elaborar-email" disabled>✉️ Elaborar e-mail</button>
+</div>
+
+<nav class="paginacao">
+  <button type="button" id="btn-anterior" class="secundario">◀ Anterior</button>
+  <span id="lbl-pagina">Página 1 de 1</span>
+  <button type="button" id="btn-proxima" class="secundario">Próxima ▶</button>
+</nav>
+
+</div>
+
+<dialog id="dlg-lista" aria-labelledby="dlg-titulo">
+  <h2 id="dlg-titulo">Salvar número em uma lista</h2>
+  <p id="dlg-telefone"></p>
+  <label>Lista existente
+    <select id="dlg-listas"><option value="">Nova lista…</option></select>
+  </label>
+  <label id="dlg-campo-nome">Nome da nova lista
+    <input type="text" id="dlg-nome" maxlength="120" placeholder="Ex.: Pecuaristas GO">
+  </label>
+  <div class="dlg-acoes">
+    <button type="button" class="secundario" id="dlg-cancelar">Cancelar</button>
+    <button type="button" id="dlg-salvar">Salvar</button>
+  </div>
+  <div id="dlg-status" class="dlg-status" role="status" aria-live="polite"></div>
+</dialog>
+
+<dialog id="dlg-salvar-lista-email" class="dialogo-email" aria-labelledby="dlg-salvar-email-titulo">
+  <h2 id="dlg-salvar-email-titulo">Salvar seleção em uma lista de e-mails</h2>
+  <p id="dlg-salvar-email-resumo"></p>
+  <label>Lista existente
+    <select id="salvar-email-lista"><option value="">Nova lista…</option></select>
+  </label>
+  <label id="salvar-email-campo-nome">Nome da nova lista
+    <input type="text" id="salvar-email-nome" maxlength="120" placeholder="Ex.: Cooperativas GO">
+  </label>
+  <div class="dlg-acoes">
+    <button type="button" class="secundario" id="salvar-email-cancelar">Cancelar</button>
+    <button type="button" id="salvar-email-confirmar">Salvar</button>
+  </div>
+  <div id="salvar-email-status" class="dlg-status" role="status" aria-live="polite"></div>
+</dialog>
+
+<dialog id="dlg-carregar-lista-email" class="dialogo-email" aria-labelledby="dlg-carregar-email-titulo">
+  <h2 id="dlg-carregar-email-titulo">Carregar lista de e-mails</h2>
+  <p>A seleção atual será substituída pelos e-mails da lista.</p>
+  <label>Lista salva
+    <select id="carregar-email-lista"><option value="">Carregando…</option></select>
+  </label>
+  <div class="dlg-acoes">
+    <button type="button" class="secundario" id="carregar-email-cancelar">Cancelar</button>
+    <button type="button" id="carregar-email-confirmar">Carregar</button>
+  </div>
+  <div id="carregar-email-status" class="dlg-status" role="status" aria-live="polite"></div>
+</dialog>
+</div>
+
+<script>
+(() => {
+  let theme = 'dark';
+  try { theme = localStorage.getItem('wabaEvid.theme') === 'light' ? 'light' : 'dark'; } catch (_) {}
+  document.documentElement.dataset.theme = theme;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.classList.add('theming');
+    document.documentElement.dataset.theme = theme;
+    window.setTimeout(() => document.documentElement.classList.remove('theming'), 260);
+    try { localStorage.setItem('wabaEvid.theme', theme); } catch (_) {}
+  });
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  const URL_MUNICIPIOS = "{% url 'core:municipio-list' %}";
+  const URL_CNAES = "{% url 'core:cnae-list' %}";
+  const URL_ESTABELECIMENTOS = "{% url 'core:estabelecimento-list' %}";
+  const URL_VERIFICAR_WHATSAPP = "{% url 'core:whatsapp-web-verificar' %}";
+  const URL_LISTAS_CONTATOS = "{% url 'core:listas-contatos' %}";
+  const URL_ADICIONAR_CONTATO = "{% url 'core:contato-lista-adicionar' %}";
+  const URL_LISTAS_EMAILS = "{% url 'core:listas-emails' %}";
+  const URL_EMAILS = "{% url 'core:emails' %}";
+  const CSRF_TOKEN = "{{ csrf_token }}";
+  const CACHE_PREFIX = "busca:v1:{{ request.user.pk }}:";
+  const CACHE_TTL_MS = 5 * 60 * 1000;
+  const FILTERS_TTL_MS = 60 * 60 * 1000;
+
+  const $ = (id) => document.getElementById(id);
+  let pagina = 1;
+  let totalPaginas = 1;
+
+  function lerCache(chave, validadeMs) {
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(chave) || "null");
+      if (!salvo || Date.now() - salvo.salvoEm > validadeMs) {
+        sessionStorage.removeItem(chave);
+        return null;
+      }
+      return salvo.dados;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function gravarCache(chave, dados) {
+    try {
+      sessionStorage.setItem(chave, JSON.stringify({salvoEm:Date.now(), dados}));
+    } catch (_) { /* cache indisponível ou cheio: a busca continua normalmente */ }
+  }
+
+  function invalidarCacheResultados() {
+    try {
+      const chaves = [];
+      for (let indice = 0; indice < sessionStorage.length; indice++) {
+        const chave = sessionStorage.key(indice);
+        if (chave && chave.startsWith(CACHE_PREFIX + "resultado:")) chaves.push(chave);
+      }
+      chaves.forEach(chave => sessionStorage.removeItem(chave));
+    } catch (_) { /* a próxima entrada fará uma consulta normal */ }
+  }
+
+  function chaveEstado() { return CACHE_PREFIX + "estado"; }
+  function chaveFiltros() { return CACHE_PREFIX + "filtros"; }
+  function chaveResultado(params) { return CACHE_PREFIX + "resultado:" + params.toString(); }
+
+  const normalizar = (s) =>
+    (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  function setStatus(texto, erro) {
+    const el = $("status");
+    el.textContent = texto;
+    el.classList.toggle("erro", !!erro);
+  }
+
+  async function getJSON(url) {
+    const resp = await fetch(url, {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+    });
+    if (resp.status === 401 || resp.status === 403) {
+      throw new Error("Sessão expirada. Recarregue a página e faça login novamente.");
+    }
+    if (!resp.ok) {
+      throw new Error("Erro " + resp.status + " ao consultar o servidor.");
+    }
+    return resp.json();
+  }
+
+  // ---------- listas de filtro (município / CNAE) ----------
+  function montarLista(container, itens, rotulo) {
+    const frag = document.createDocumentFragment();
+    itens.forEach((item) => {
+      const texto = rotulo(item);
+      const label = document.createElement("label");
+      label.className = "item";
+      label.dataset.texto = normalizar(texto);
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.value = item.id;
+      const span = document.createElement("span");
+      span.textContent = texto;
+      label.append(chk, span);
+      frag.appendChild(label);
+    });
+    container.replaceChildren(frag);
+  }
+
+  function filtrarLista(container, termo) {
+    const t = normalizar(termo);
+    container.querySelectorAll(".item").forEach((item) => {
+      item.hidden = t !== "" && !item.dataset.texto.includes(t);
+    });
+  }
+
+  function selecionados(container) {
+    return Array.from(container.querySelectorAll("input:checked")).map((i) => i.value);
+  }
+
+  function atualizarContadores() {
+    const m = selecionados($("lista-municipios")).length;
+    const c = selecionados($("lista-cnaes")).length;
+    $("cont-municipios").textContent = m + (m === 1 ? " selecionado" : " selecionados");
+    $("cont-cnaes").textContent = c + (c === 1 ? " selecionado" : " selecionados");
+  }
+
+  function salvarEstadoBusca() {
+    gravarCache(chaveEstado(), {
+      municipios: selecionados($("lista-municipios")),
+      cnaes: selecionados($("lista-cnaes")),
+      ordenacao: $("ordenacao").value,
+      porPagina: $("por-pagina").value,
+      somenteTelefone: $("somente-telefone").checked,
+      somenteEmail: $("somente-email").checked,
+      pagina,
+    });
+  }
+
+  function restaurarEstadoBusca(estado) {
+    if (!estado) return;
+    const marcar = (container, valores) => {
+      const ids = new Set((valores || []).map(String));
+      container.querySelectorAll("input[type=checkbox]").forEach(input => {
+        input.checked = ids.has(input.value);
+      });
+    };
+    marcar($("lista-municipios"), estado.municipios);
+    marcar($("lista-cnaes"), estado.cnaes);
+    if (["municipio", "cnae", "telefone", "email"].includes(estado.ordenacao)) {
+      $("ordenacao").value = estado.ordenacao;
+    }
+    if (["50", "100", "500", "1000"].includes(String(estado.porPagina))) {
+      $("por-pagina").value = String(estado.porPagina);
+    }
+    $("somente-telefone").checked = Boolean(estado.somenteTelefone);
+    $("somente-email").checked = Boolean(estado.somenteEmail);
+    pagina = Math.max(1, Number.parseInt(estado.pagina, 10) || 1);
+    filtrarLista($("lista-municipios"), $("busca-municipio").value);
+    filtrarLista($("lista-cnaes"), $("busca-cnae").value);
+    atualizarContadores();
+  }
+
+  function limparFiltros() {
+    ["lista-municipios", "lista-cnaes"].forEach((id) => {
+      $(id).querySelectorAll("input:checked").forEach((i) => (i.checked = false));
+    });
+    $("busca-municipio").value = "";
+    $("busca-cnae").value = "";
+    filtrarLista($("lista-municipios"), "");
+    filtrarLista($("lista-cnaes"), "");
+    $("somente-telefone").checked = false;
+    $("somente-email").checked = false;
+    atualizarContadores();
+  }
+
+  // ---------- pesquisa ----------
+  function montarParametros() {
+    const params = new URLSearchParams();
+    selecionados($("lista-municipios")).forEach((v) => params.append("municipio", v));
+    selecionados($("lista-cnaes")).forEach((v) => params.append("cnae", v));
+    if ($("somente-telefone").checked) params.set("somente_telefone", "1");
+    if ($("somente-email").checked) params.set("somente_email", "1");
+    params.set("ordenacao", $("ordenacao").value);
+    params.set("page_size", $("por-pagina").value);
+    params.set("page", pagina);
+    return params;
+  }
+
+  function celula(tr, valor, titulo, classe) {
+    const td = document.createElement("td");
+    td.textContent = valor == null ? "" : String(valor);
+    if (titulo) td.title = titulo;
+    if (classe) td.className = classe;
+    tr.appendChild(td);
+    return td;
+  }
+
+  // ---------- telefone tem WhatsApp? (modo ligado no menu lateral) ----------
+  function botaoWhatsapp(td) {
+    let btn = td.querySelector(".btn-wa");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secundario btn-wa";
+      btn.addEventListener("click", () => verificarWhatsapp(btn));
+      td.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function prepararBotaoWhatsapp(td, telefone) {
+    if (!telefone) {
+      const existente = td.querySelector(".btn-wa");
+      if (existente) existente.remove();
+      return;
+    }
+    const btn = botaoWhatsapp(td);
+    btn.dataset.telefone = telefone;
+    delete btn.dataset.estado;
+    btn.textContent = "WhatsApp?";
+    btn.title = "Verificar no WhatsApp Web se este número existe";
+    btn.disabled = false;
+    const btnLista = botaoLista(td);
+    btnLista.dataset.telefone = telefone;
+    btnLista.hidden = true;
+  }
+
+  function botaoLista(linha) {
+    let btn = linha.querySelector(".btn-lista");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secundario btn-lista";
+      btn.textContent = "＋ Lista";
+      btn.title = "Salvar este número em uma lista de contatos";
+      btn.hidden = true;
+      btn.addEventListener("click", () => abrirDialogoLista(btn));
+      linha.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function numerosTelefone(valor) {
+    // O campo guarda um número por contato, separados por vírgula, barra,
+    // ponto e vírgula ou quebra de linha ("11 99999-8888, (11) 3333-4444").
+    return String(valor || "")
+      .split(/[,;/\n]+/)
+      .map((n) => n.trim())
+      .filter(Boolean);
+  }
+
+  // ---------- seleção de e-mails para a tela de e-mail ----------
+  const CHAVE_EMAILS = CACHE_PREFIX + "emails";
+  let emailsSelecionados = new Map();
+
+  function carregarSelecaoEmails() {
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(CHAVE_EMAILS) || "[]");
+      if (Array.isArray(salvo)) {
+        salvo.forEach((email) => {
+          const texto = String(email || "").trim();
+          if (texto) emailsSelecionados.set(texto.toLowerCase(), texto);
+        });
+      }
+    } catch (_) { /* seleção anterior indisponível: começa vazia */ }
+  }
+
+  function gravarSelecaoEmails() {
+    try {
+      sessionStorage.setItem(CHAVE_EMAILS, JSON.stringify([...emailsSelecionados.values()]));
+    } catch (_) { /* sem armazenamento: a seleção vale só nesta página */ }
+  }
+
+  // Mantém a sessão do servidor igual à seleção, para abrir a tela de
+  // e-mail pelo menu e já encontrar os destinatários marcados.
+  let envioSelecaoTimer = null;
+
+  function sincronizarSelecao() {
+    window.clearTimeout(envioSelecaoTimer);
+    envioSelecaoTimer = window.setTimeout(enviarSelecaoParaServidor, 250);
+  }
+
+  async function enviarSelecaoParaServidor() {
+    window.clearTimeout(envioSelecaoTimer);
+    const corpo = new URLSearchParams();
+    corpo.append("acao", "sincronizar");
+    corpo.append("csrfmiddlewaretoken", CSRF_TOKEN);
+    emailsSelecionados.forEach((email) => corpo.append("email", email));
+    try {
+      await fetch(URL_EMAILS, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": CSRF_TOKEN,
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: corpo.toString(),
+        keepalive: true,
+      });
+    } catch (_) {
+      // Sem conexão agora: o botão "Elaborar e-mail" reenvia a seleção.
+    }
+  }
+
+  function emailsDaCelula(valor) {
+    return String(valor || "")
+      .split(/[,;\n]+/)
+      .map((email) => email.trim())
+      .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+  }
+
+  function refletirSelecaoNaTabela() {
+    document.querySelectorAll("#corpo .chk-email").forEach((caixa) => {
+      const tr = caixa.closest("tr");
+      const celulaEmail = tr ? tr.querySelector(".col-email") : null;
+      const lista = emailsDaCelula(celulaEmail ? celulaEmail.textContent : "");
+      caixa.checked = lista.length > 0
+        && lista.every((email) => emailsSelecionados.has(email.toLowerCase()));
+      if (tr) tr.classList.toggle("selecionada", caixa.checked);
+    });
+  }
+
+  // ---------- listas de e-mails salvas ----------
+  let listasEmailCarregadas = null;
+
+  async function carregarListasEmail() {
+    if (listasEmailCarregadas) return listasEmailCarregadas;
+    const resp = await fetch(URL_LISTAS_EMAILS, {
+      headers: {Accept: "application/json"},
+      credentials: "same-origin",
+    });
+    if (!resp.ok) throw new Error("Não foi possível carregar as listas de e-mails.");
+    listasEmailCarregadas = await resp.json();
+    return listasEmailCarregadas;
+  }
+
+  function abrirDialogoSalvarListaEmail() {
+    if (!emailsSelecionados.size) return;
+    const dlg = $("dlg-salvar-lista-email");
+    const total = emailsSelecionados.size;
+    $("dlg-salvar-email-resumo").textContent = total + (
+      total === 1 ? " e-mail selecionado." : " e-mails selecionados."
+    );
+    $("salvar-email-nome").value = "";
+    $("salvar-email-status").textContent = "";
+    $("salvar-email-status").className = "dlg-status";
+    $("salvar-email-campo-nome").hidden = false;
+    $("salvar-email-lista").replaceChildren(new Option("Nova lista…", ""));
+    if (!dlg.open) dlg.showModal();
+    carregarListasEmail().then((listas) => {
+      if (!dlg.open) return;
+      const sel = $("salvar-email-lista");
+      sel.replaceChildren(new Option("Nova lista…", ""));
+      listas.forEach((lista) => sel.append(
+        new Option(lista.nome + " (" + lista.total + ")", String(lista.id))
+      ));
+      sel.value = "";
+    }).catch((e) => {
+      $("salvar-email-status").textContent = e.message;
+      $("salvar-email-status").className = "dlg-status erro";
+    });
+  }
+
+  async function salvarListaEmail() {
+    const listaId = $("salvar-email-lista").value;
+    const nome = $("salvar-email-nome").value.trim();
+    const statusEl = $("salvar-email-status");
+    if (!listaId && !nome) {
+      statusEl.textContent = "Informe o nome da nova lista ou escolha uma lista existente.";
+      statusEl.className = "dlg-status erro";
+      return;
+    }
+    if (!emailsSelecionados.size) {
+      statusEl.textContent = "Nenhum e-mail selecionado.";
+      statusEl.className = "dlg-status erro";
+      return;
+    }
+    const botao = $("salvar-email-confirmar");
+    botao.disabled = true;
+    statusEl.textContent = "Salvando...";
+    statusEl.className = "dlg-status";
+    try {
+      const resp = await fetch(URL_LISTAS_EMAILS, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": CSRF_TOKEN,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          lista_id: listaId || null,
+          nome: listaId ? "" : nome,
+          emails: [...emailsSelecionados.values()],
+        }),
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao salvar a lista."));
+      }
+      listasEmailCarregadas = null;
+      statusEl.textContent = "Salvo na lista “" + dados.nome + "” (" + dados.total + " e-mails).";
+      statusEl.className = "dlg-status ok";
+      window.setTimeout(() => {
+        const dlg = $("dlg-salvar-lista-email");
+        if (dlg.open) dlg.close();
+      }, 900);
+    } catch (e) {
+      statusEl.textContent = e.message;
+      statusEl.className = "dlg-status erro";
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  function abrirDialogoCarregarListaEmail() {
+    const dlg = $("dlg-carregar-lista-email");
+    const sel = $("carregar-email-lista");
+    const statusEl = $("carregar-email-status");
+    sel.replaceChildren(new Option("Carregando…", ""));
+    statusEl.textContent = "";
+    statusEl.className = "dlg-status";
+    $("carregar-email-confirmar").disabled = true;
+    if (!dlg.open) dlg.showModal();
+    carregarListasEmail().then((listas) => {
+      if (!dlg.open) return;
+      sel.replaceChildren();
+      if (!listas.length) {
+        sel.append(new Option("Nenhuma lista salva ainda…", ""));
+        statusEl.textContent = "Salve uma seleção como lista primeiro.";
+        statusEl.className = "dlg-status erro";
+        return;
+      }
+      sel.append(new Option("Selecione uma lista…", ""));
+      listas.forEach((lista) => sel.append(
+        new Option(lista.nome + " (" + lista.total + ")", String(lista.id))
+      ));
+      sel.value = "";
+      $("carregar-email-confirmar").disabled = false;
+    }).catch((e) => {
+      statusEl.textContent = e.message;
+      statusEl.className = "dlg-status erro";
+    });
+  }
+
+  async function carregarListaEmailSelecionada() {
+    const listaId = $("carregar-email-lista").value;
+    const statusEl = $("carregar-email-status");
+    if (!listaId) {
+      statusEl.textContent = "Escolha uma lista.";
+      statusEl.className = "dlg-status erro";
+      return;
+    }
+    const botao = $("carregar-email-confirmar");
+    botao.disabled = true;
+    statusEl.textContent = "Carregando...";
+    statusEl.className = "dlg-status";
+    try {
+      const resp = await fetch(URL_LISTAS_EMAILS + listaId + "/", {
+        headers: {Accept: "application/json"},
+        credentials: "same-origin",
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao carregar a lista."));
+      }
+      emailsSelecionados.clear();
+      (dados.emails || []).forEach((email) => {
+        const texto = String(email || "").trim();
+        if (texto) emailsSelecionados.set(texto.toLowerCase(), texto);
+      });
+      gravarSelecaoEmails();
+      refletirSelecaoNaTabela();
+      atualizarBarraEmails();
+      await enviarSelecaoParaServidor();
+      $("dlg-carregar-lista-email").close();
+    } catch (e) {
+      statusEl.textContent = e.message;
+      statusEl.className = "dlg-status erro";
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  function atualizarBarraEmails() {
+    const total = emailsSelecionados.size;
+    $("cont-emails").textContent = total === 0
+      ? "Nenhum e-mail selecionado"
+      : (total === 1 ? "1 e-mail selecionado" : total + " e-mails selecionados");
+    $("btn-elaborar-email").disabled = total === 0;
+    $("btn-limpar-emails").disabled = total === 0;
+    $("btn-salvar-lista-email").disabled = total === 0;
+
+    const caixas = document.querySelectorAll("#corpo .chk-email");
+    let marcadas = 0;
+    caixas.forEach((caixa) => { if (caixa.checked) marcadas += 1; });
+    const todas = $("chk-todos");
+    todas.checked = caixas.length > 0 && marcadas === caixas.length;
+    todas.indeterminate = marcadas > 0 && marcadas < caixas.length;
+
+    const btnPagina = $("btn-pagina-emails");
+    btnPagina.disabled = caixas.length === 0;
+    btnPagina.textContent = caixas.length > 0 && marcadas === caixas.length
+      ? "Desmarcar página" : "Selecionar página";
+  }
+
+  function alternarLinha(tr, evento) {
+    if (evento.target.closest("a, button, input, select, textarea, label")) return;
+    const caixa = tr.querySelector(".chk-email");
+    if (!caixa) return;
+    const selecao = window.getSelection();
+    if (selecao && String(selecao).length > 0) return;
+    caixa.checked = !caixa.checked;
+    caixa.dispatchEvent(new Event("change"));
+  }
+
+  function celulaSelecao(tr, email) {
+    const td = document.createElement("td");
+    td.className = "sel";
+    const lista = emailsDaCelula(email);
+    if (!lista.length) {
+      tr.appendChild(td);
+      return;
+    }
+    const caixa = document.createElement("input");
+    caixa.type = "checkbox";
+    caixa.className = "chk-email";
+    caixa.setAttribute("aria-label", "Selecionar e-mail " + lista.join(", "));
+    caixa.title = "Selecionar para a tela de e-mail";
+    caixa.checked = lista.every((item) => emailsSelecionados.has(item.toLowerCase()));
+    tr.classList.toggle("selecionada", caixa.checked);
+    caixa.addEventListener("change", () => {
+      lista.forEach((item) => {
+        if (caixa.checked) emailsSelecionados.set(item.toLowerCase(), item);
+        else emailsSelecionados.delete(item.toLowerCase());
+      });
+      tr.classList.toggle("selecionada", caixa.checked);
+      gravarSelecaoEmails();
+      atualizarBarraEmails();
+      sincronizarSelecao();
+    });
+    td.appendChild(caixa);
+    tr.appendChild(td);
+  }
+
+  function elaborarEmail() {
+    if (!emailsSelecionados.size) return;
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = URL_EMAILS;
+    const csrf = document.createElement("input");
+    csrf.type = "hidden";
+    csrf.name = "csrfmiddlewaretoken";
+    csrf.value = CSRF_TOKEN;
+    form.appendChild(csrf);
+    const acao = document.createElement("input");
+    acao.type = "hidden";
+    acao.name = "acao";
+    acao.value = "preparar";
+    form.appendChild(acao);
+    emailsSelecionados.forEach((email) => {
+      const campo = document.createElement("input");
+      campo.type = "hidden";
+      campo.name = "email";
+      campo.value = email;
+      form.appendChild(campo);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  function preencherTelefone(td, telefone) {
+    td.replaceChildren();
+    numerosTelefone(telefone).forEach((numero) => {
+      const linha = document.createElement("div");
+      linha.className = "linha-telefone";
+      const span = document.createElement("span");
+      span.className = "col-telefone";
+      span.textContent = numero;
+      linha.appendChild(span);
+      prepararBotaoWhatsapp(linha, numero);
+      td.appendChild(linha);
+    });
+  }
+
+  function celulaTelefone(tr, telefone, cnpj, cidade) {
+    const td = document.createElement("td");
+    td.className = "telefone";
+    td.dataset.cnpj = cnpj || "";
+    td.dataset.cidade = cidade || "";
+    preencherTelefone(td, telefone);
+    tr.appendChild(td);
+  }
+
+  async function verificarWhatsapp(btn) {
+    const telefone = btn.dataset.telefone;
+    if (!telefone) return;
+    btn.disabled = true;
+    btn.textContent = "Verificando...";
+    try {
+      const resp = await fetch(URL_VERIFICAR_WHATSAPP, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": CSRF_TOKEN,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({telefone}),
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao verificar o número."));
+      }
+      const quando = dados.verificado_em
+        ? new Date(dados.verificado_em).toLocaleString("pt-BR")
+        : "";
+      const btnLista = btn.parentElement.querySelector(".btn-lista");
+      if (dados.tem_whatsapp) {
+        btn.dataset.estado = "sim";
+        btn.textContent = "Tem WhatsApp";
+        if (btnLista) btnLista.hidden = false;
+      } else {
+        btn.dataset.estado = "nao";
+        btn.textContent = "Sem WhatsApp";
+        if (btnLista) btnLista.hidden = true;
+      }
+      btn.title = (dados.cache ? "Resultado em cache" : "Verificado agora")
+        + (quando ? " em " + quando : "") + " para " + dados.telefone + ".";
+    } catch (e) {
+      btn.dataset.estado = "erro";
+      btn.textContent = "Verificar de novo";
+      btn.title = e.message;
+      const btnLista = btn.parentElement.querySelector(".btn-lista");
+      if (btnLista) btnLista.hidden = true;
+      setStatus(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- salvar número verificado em uma lista de contatos ----------
+  let listasSalvas = null;
+
+  async function carregarListas() {
+    if (listasSalvas) return listasSalvas;
+    const resp = await fetch(URL_LISTAS_CONTATOS, {
+      headers: {Accept: "application/json"},
+      credentials: "same-origin",
+    });
+    if (!resp.ok) throw new Error("Não foi possível carregar as listas de contatos.");
+    listasSalvas = await resp.json();
+    return listasSalvas;
+  }
+
+  function preencherSelectListas() {
+    const sel = $("dlg-listas");
+    sel.replaceChildren(new Option("Nova lista…", ""));
+    (listasSalvas || []).forEach((lista) =>
+      sel.append(new Option(lista.nome + " (" + lista.total + ")", String(lista.id))));
+    sel.value = "";
+    $("dlg-campo-nome").hidden = false;
+  }
+
+  function abrirDialogoLista(btn) {
+    const dlg = $("dlg-lista");
+    const td = btn.closest("td.telefone");
+    dlg.dataset.telefone = btn.dataset.telefone;
+    dlg.dataset.cnpj = td ? td.dataset.cnpj : "";
+    dlg.dataset.cidade = td ? td.dataset.cidade : "";
+    $("dlg-telefone").textContent = "Número verificado: " + btn.dataset.telefone;
+    $("dlg-status").textContent = "";
+    $("dlg-status").className = "dlg-status";
+    $("dlg-nome").value = "";
+    $("dlg-salvar").disabled = false;
+    preencherSelectListas();
+    if (!dlg.open) dlg.showModal();
+    $("dlg-nome").focus();
+    carregarListas()
+      .then(() => { if (dlg.open) preencherSelectListas(); })
+      .catch((e) => {
+        $("dlg-status").textContent = e.message;
+        $("dlg-status").className = "dlg-status erro";
+      });
+  }
+
+  async function salvarNaLista() {
+    const dlg = $("dlg-lista");
+    const status = $("dlg-status");
+    const listaId = $("dlg-listas").value;
+    const nome = $("dlg-nome").value.trim();
+    if (!listaId && !nome) {
+      status.textContent = "Escolha uma lista ou informe o nome da nova lista.";
+      status.className = "dlg-status erro";
+      return;
+    }
+    const btn = $("dlg-salvar");
+    btn.disabled = true;
+    status.textContent = "Salvando...";
+    status.className = "dlg-status";
+    try {
+      const resp = await fetch(URL_ADICIONAR_CONTATO, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": CSRF_TOKEN,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          telefone: dlg.dataset.telefone,
+          lista_id: listaId || null,
+          nome: listaId ? "" : nome,
+          cnpj: dlg.dataset.cnpj,
+          cidade: dlg.dataset.cidade,
+        }),
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao salvar o contato."));
+      }
+      listasSalvas = null;
+      status.textContent = dados.novo
+        ? "Salvo na lista “" + dados.nome + "” (" + dados.total + " contatos)."
+        : "Este número já estava na lista “" + dados.nome + "” (" + dados.total + " contatos).";
+      status.className = "dlg-status ok";
+    } catch (e) {
+      status.textContent = e.message;
+      status.className = "dlg-status erro";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function celulaAcao(tr, cnpj) {
+    const td = document.createElement("td");
+    td.className = "acao";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "secundario";
+    btn.textContent = "Pesquisar";
+    btn.addEventListener("click", () => pesquisarCnpj(cnpj, tr, btn));
+    const msg = document.createElement("div");
+    msg.className = "msg-linha";
+    td.append(btn, msg);
+    tr.appendChild(td);
+  }
+
+  // Consulta o CNPJ da linha no site e acrescenta e-mail/telefone novos (banco e tabela)
+  async function pesquisarCnpj(cnpj, tr, btn) {
+    const msg = tr.querySelector(".msg-linha");
+    const rotulo = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Pesquisando...";
+    msg.className = "msg-linha";
+    msg.textContent = "Consultando o site, aguarde...";
+    try {
+      const resp = await fetch(
+        URL_ESTABELECIMENTOS + encodeURIComponent(cnpj) + "/pesquisar/",
+        {
+          method: "POST",
+          headers: { "X-CSRFToken": CSRF_TOKEN, Accept: "application/json" },
+          credentials: "same-origin",
+        }
+      );
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao pesquisar o CNPJ."));
+      }
+
+      // Empresa baixada: o servidor já excluiu o registro do banco
+      if (dados.excluido) {
+        invalidarCacheResultados();
+        tr.classList.add("excluida");
+        btn.dataset.excluido = "1";
+        msg.textContent = dados.mensagem || "Empresa baixada excluída do banco de dados.";
+        msg.className = "msg-linha erro";
+        return;
+      }
+
+      const est = dados.estabelecimento;
+      preencherTelefone(tr.querySelector("td.telefone"), est.telefone);
+      tr.querySelector(".col-email").textContent = est.email || "";
+      if (dados.adicionados.length) invalidarCacheResultados();
+
+      let texto, classe;
+      if (!dados.encontrado) {
+        texto = "CNPJ não encontrado no site.";
+        classe = "aviso";
+      } else if (dados.adicionados.length) {
+        texto = "Adicionado: " + dados.adicionados.join(" e ") + ".";
+        classe = "ok";
+        tr.classList.add("atualizado");
+      } else {
+        texto = "Nada novo para adicionar.";
+        classe = "aviso";
+      }
+      if (dados.situacao && dados.situacao.toLowerCase() !== "ativa") {
+        texto += " Situação: " + dados.situacao + ".";
+        classe = "aviso";
+      }
+      msg.textContent = texto;
+      msg.className = "msg-linha " + classe;
+    } catch (e) {
+      msg.textContent = e.message;
+      msg.className = "msg-linha erro";
+    } finally {
+      btn.disabled = btn.dataset.excluido === "1";
+      btn.textContent = btn.dataset.excluido === "1" ? "Excluída" : rotulo;
+    }
+  }
+
+  function notaOrdenacao() {
+    const ordenacao = $("ordenacao").value;
+    if (ordenacao === "municipio" && selecionados($("lista-municipios")).length === 0) {
+      return " Sem município selecionado: ordenado por CNPJ.";
+    }
+    if (ordenacao === "cnae" && selecionados($("lista-cnaes")).length === 0) {
+      return " Sem CNAE selecionado: ordenado por CNPJ.";
+    }
+    return "";
+  }
+
+  function renderizar(dados) {
+    const tamanho = parseInt($("por-pagina").value, 10);
+    const total = dados.count;
+    totalPaginas = Math.max(1, Math.ceil(total / tamanho));
+
+    const corpo = $("corpo");
+    corpo.replaceChildren();
+
+    if (dados.results.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 9;
+      td.className = "vazio";
+      td.textContent = "Nenhum registro encontrado.";
+      tr.appendChild(td);
+      corpo.appendChild(tr);
+    } else {
+      const frag = document.createDocumentFragment();
+      dados.results.forEach((r) => {
+        const tr = document.createElement("tr");
+        celulaSelecao(tr, r.email);
+        if (tr.querySelector(".chk-email")) {
+          tr.addEventListener("click", (evento) => alternarLinha(tr, evento));
+        }
+        celula(tr, r.cnpj);
+        celula(tr, r.municipio);
+        celula(tr, r.cnae_nome, r.cnae_id != null ? "CNAE " + r.cnae_id : "");
+        celulaTelefone(tr, r.telefone, r.cnpj, r.municipio);
+        celula(tr, r.email, "", "col-email");
+        celula(tr, r.bairro);
+        celula(tr, r.uf);
+        celulaAcao(tr, r.cnpj);
+        frag.appendChild(tr);
+      });
+      corpo.appendChild(frag);
+    }
+
+    atualizarBarraEmails();
+    setStatus(
+      total.toLocaleString("pt-BR") + " registros encontrados | Página " +
+      pagina + " de " + totalPaginas + notaOrdenacao()
+    );
+    $("lbl-pagina").textContent = "Página " + pagina + " de " + totalPaginas;
+    $("btn-anterior").disabled = pagina <= 1;
+    $("btn-proxima").disabled = pagina >= totalPaginas;
+  }
+
+  async function pesquisar({usarCache = false} = {}) {
+    $("btn-buscar").disabled = true;
+    $("btn-anterior").disabled = true;
+    $("btn-proxima").disabled = true;
+    salvarEstadoBusca();
+    const params = montarParametros();
+    const cacheKey = chaveResultado(params);
+    setStatus("Pesquisando...");
+    try {
+      const dadosEmCache = usarCache ? lerCache(cacheKey, CACHE_TTL_MS) : null;
+      if (dadosEmCache) {
+        renderizar(dadosEmCache);
+        return;
+      }
+      const dados = await getJSON(URL_ESTABELECIMENTOS + "?" + params);
+      gravarCache(cacheKey, dados);
+      renderizar(dados);
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      $("btn-buscar").disabled = false;
+    }
+  }
+
+  function novaPesquisa() {
+    pagina = 1;
+    pesquisar({usarCache:false});
+  }
+
+  // ---------- eventos ----------
+  $("busca-municipio").addEventListener("input", (e) =>
+    filtrarLista($("lista-municipios"), e.target.value));
+  $("busca-cnae").addEventListener("input", (e) =>
+    filtrarLista($("lista-cnaes"), e.target.value));
+  $("lista-municipios").addEventListener("change", atualizarContadores);
+  $("lista-cnaes").addEventListener("change", atualizarContadores);
+
+  $("btn-buscar").addEventListener("click", novaPesquisa);
+  $("btn-limpar").addEventListener("click", () => { limparFiltros(); novaPesquisa(); });
+  $("ordenacao").addEventListener("change", novaPesquisa);
+  $("por-pagina").addEventListener("change", novaPesquisa);
+  $("btn-anterior").addEventListener("click", () => {
+    if (pagina > 1) { pagina -= 1; pesquisar({usarCache:true}); }
+  });
+  $("btn-proxima").addEventListener("click", () => {
+    if (pagina < totalPaginas) { pagina += 1; pesquisar({usarCache:true}); }
+  });
+
+  $("dlg-cancelar").addEventListener("click", () => $("dlg-lista").close());
+  $("dlg-salvar").addEventListener("click", salvarNaLista);
+  $("dlg-listas").addEventListener("change", () => {
+    const usandoExistente = Boolean($("dlg-listas").value);
+    $("dlg-campo-nome").hidden = usandoExistente;
+    if (usandoExistente) $("dlg-nome").value = "";
+  });
+
+  $("btn-salvar-lista-email").addEventListener("click", abrirDialogoSalvarListaEmail);
+  $("btn-carregar-lista-email").addEventListener("click", abrirDialogoCarregarListaEmail);
+  $("salvar-email-cancelar").addEventListener("click", () => $("dlg-salvar-lista-email").close());
+  $("salvar-email-confirmar").addEventListener("click", salvarListaEmail);
+  $("salvar-email-lista").addEventListener("change", () => {
+    const usandoExistente = Boolean($("salvar-email-lista").value);
+    $("salvar-email-campo-nome").hidden = usandoExistente;
+    if (usandoExistente) $("salvar-email-nome").value = "";
+  });
+  $("carregar-email-cancelar").addEventListener("click", () => $("dlg-carregar-lista-email").close());
+  $("carregar-email-confirmar").addEventListener("click", carregarListaEmailSelecionada);
+
+  $("chk-todos").addEventListener("change", () => {
+    const marcar = $("chk-todos").checked;
+    document.querySelectorAll("#corpo .chk-email").forEach((caixa) => {
+      if (caixa.checked !== marcar) {
+        caixa.checked = marcar;
+        caixa.dispatchEvent(new Event("change"));
+      }
+    });
+    atualizarBarraEmails();
+  });
+  $("btn-pagina-emails").addEventListener("click", () => {
+    const caixas = Array.from(document.querySelectorAll("#corpo .chk-email"));
+    if (!caixas.length) return;
+    const marcar = caixas.some((caixa) => !caixa.checked);
+    caixas.forEach((caixa) => {
+      if (caixa.checked !== marcar) {
+        caixa.checked = marcar;
+        caixa.dispatchEvent(new Event("change"));
+      }
+    });
+    atualizarBarraEmails();
+    sincronizarSelecao();
+  });
+  $("btn-limpar-emails").addEventListener("click", () => {
+    emailsSelecionados.clear();
+    gravarSelecaoEmails();
+    document.querySelectorAll("#corpo .chk-email").forEach((caixa) => {
+      caixa.checked = false;
+      caixa.closest("tr").classList.remove("selecionada");
+    });
+    atualizarBarraEmails();
+    sincronizarSelecao();
+  });
+  $("btn-elaborar-email").addEventListener("click", elaborarEmail);
+
+  // ---------- inicialização ----------
+  async function iniciar() {
+    setStatus("Carregando filtros...");
+    try {
+      let filtros = lerCache(chaveFiltros(), FILTERS_TTL_MS);
+      if (!filtros) {
+        const [municipios, cnaes] = await Promise.all([
+          getJSON(URL_MUNICIPIOS),
+          getJSON(URL_CNAES),
+        ]);
+        filtros = {municipios, cnaes};
+        gravarCache(chaveFiltros(), filtros);
+      }
+      montarLista($("lista-municipios"), filtros.municipios, (m) => m.nome || ("Município " + m.id));
+      montarLista($("lista-cnaes"), filtros.cnaes, (c) => c.id + " - " + (c.nome || ""));
+    } catch (e) {
+      setStatus(e.message, true);
+      return;
+    }
+    restaurarEstadoBusca(lerCache(chaveEstado(), CACHE_TTL_MS));
+    pesquisar({usarCache:true});
+  }
+
+  carregarSelecaoEmails();
+  if (emailsSelecionados.size) enviarSelecaoParaServidor();
+  iniciar();
+})();
+</script>
+{% endblock %}

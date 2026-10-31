@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}FabioConnect CRM{% endblock %}</title>
+  <style>
+    :root {
+      --verde: #2e7d32;
+      --verde-escuro: #1b5e20;
+      --borda: #d5dbd5;
+      --texto: #1f2a1f;
+      --suave: #5d6b5d;
+      --erro: #b3261e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--texto);
+      background: radial-gradient(1100px 560px at 12% 0%, #2e7d32, #14391a 58%, #0b2111);
+    }
+    .auth { width: 100%; max-width: 430px; }
+    .auth .marca { margin-bottom: 18px; text-align: center; color: #fff; }
+    .auth .marca strong { display: block; font-size: 1.3rem; letter-spacing: .01em; }
+    .auth .marca span { display: block; margin-top: 4px; color: #c8e6c9; font-size: .8rem; }
+    .cartao {
+      background: #fff;
+      border-radius: 14px;
+      padding: 26px 26px 22px;
+      box-shadow: 0 26px 60px -22px rgba(0, 0, 0, .65);
+    }
+    .cartao h1 { margin: 0 0 4px; font-size: 1.3rem; }
+    .cartao .sub { margin: 0 0 18px; color: var(--suave); font-size: .9rem; line-height: 1.5; }
+    .campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .campo label { font-size: .86rem; font-weight: 600; color: #33402f; }
+    .campo small { color: var(--suave); font-size: .78rem; }
+    input[type="email"], input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--borda);
+      border-radius: 8px;
+      font: inherit;
+      background: #fff;
+      color: var(--texto);
+    }
+    input:focus { outline: 0; border-color: var(--verde); box-shadow: 0 0 0 3px rgba(46, 125, 50, .16); }
+    button { font: inherit; cursor: pointer; }
+    .btn-principal {
+      width: 100%;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--verde);
+      color: #fff;
+      font-weight: 650;
+    }
+    .btn-principal:hover { background: var(--verde-escuro); }
+    .btn-google {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--borda);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--texto);
+      font-weight: 600;
+    }
+    .btn-google:hover { background: #f3f6f3; border-color: #b9c5b9; }
+    .btn-google svg { width: 18px; height: 18px; flex: none; }
+    .divisor {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+      color: var(--suave);
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+    }
+    .divisor::before, .divisor::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
+    .erros {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border: 1px solid #f2c4c0;
+      border-radius: 8px;
+      background: #fdecea;
+      color: var(--erro);
+      font-size: .88rem;
+    }
+    .erros ul { margin: 0; padding-left: 18px; }
+    .link-secundario { margin: 16px 0 0; text-align: center; font-size: .88rem; color: var(--suave); }
+    .link-secundario a { color: var(--verde-escuro); font-weight: 600; text-decoration: none; }
+    .link-secundario a:hover { text-decoration: underline; }
+    .aviso-conta { margin: 0 0 16px; padding: 9px 12px; border-radius: 8px; background: #eef4ee; color: #33402f; font-size: .85rem; }
+    .aviso-conta a { color: var(--verde-escuro); font-weight: 600; }
+
+    /* fluxo do código do Google (aplicativo desktop) */
+    .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .cartao button.secundario {
+      padding: 7px 12px;
+      border: 1px solid var(--borda);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--texto);
+      font-size: .86rem;
+    }
+    .cartao button.secundario:hover { background: #eef1ee; }
+    .codigo-legenda { margin: 14px 0 6px; font-size: .88rem; }
+    .codigo {
+      display: inline-block;
+      margin-bottom: 4px;
+      padding: 9px 16px;
+      border: 1px dashed var(--verde);
+      border-radius: 8px;
+      background: #eef4ee;
+      font: 700 1.6rem/1.2 ui-monospace, Consolas, monospace;
+      letter-spacing: .18em;
+    }
+    .status { margin-top: 10px; min-height: 1.3em; font-size: .86rem; color: var(--suave); }
+    .status.erro { color: var(--erro); }
+    .status.ok { color: var(--verde-escuro); font-weight: 600; }
+    .dica-google { margin: 8px 0 0; text-align: center; color: var(--suave); font-size: .78rem; }
+    .ajuda { margin-top: 18px; color: #c8e6c9; font-size: .8rem; line-height: 1.55; }
+    .ajuda summary { cursor: pointer; color: #e8f5e9; }
+    .ajuda pre {
+      margin: 10px 0 0;
+      padding: 10px 12px;
+      overflow-x: auto;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .09);
+      color: #e8f5e9;
+      font: .78rem/1.6 ui-monospace, Consolas, monospace;
+    }
+    .ajuda code { background: rgba(255, 255, 255, .12); padding: 1px 4px; border-radius: 3px; }
+    @media (max-width: 480px) {
+      .cartao { padding: 22px 18px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="auth">
+    <div class="marca">
+      <strong>🔎 FabioConnect CRM</strong>
+      <span>Prospecção, relacionamento e comunicação comercial</span>
+    </div>
+    <div class="cartao">
+      {% block conteudo %}{% endblock %}
+    </div>
+    {% block rodape %}{% endblock %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{% extends "core/base_auth.html" %}
+
+{% block titulo %}Entrar | FabioConnect CRM{% endblock %}
+
+{% block conteudo %}
+<h1>Entrar</h1>
+<p class="sub">Use o e-mail e a senha do seu cadastro.</p>
+
+{% if conta_atual %}
+<p class="aviso-conta">Você já está conectado como <strong>{{ conta_atual }}</strong>.
+  <a href="{% url 'core:busca' %}">Continuar no sistema</a></p>
+{% endif %}
+
+{% if erro %}<div class="erros">{{ erro }}</div>{% endif %}
+{% if erros %}<div class="erros"><ul>{% for item in erros %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post" action="{% url 'core:entrar' %}" novalidate>
+  {% csrf_token %}
+  <div class="campo">
+    <label for="email">E-mail</label>
+    <input id="email" name="email" type="email" autocomplete="username" required
+           value="{{ email_digitado }}"{% if not email_digitado %} autofocus{% endif %}>
+  </div>
+  <div class="campo">
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+  </div>
+  <button type="submit" class="btn-principal">Entrar</button>
+</form>
+
+{% if google_configurado %}
+<div class="divisor">ou</div>
+{% if google_navegador %}
+<form method="post" action="{% url 'core:google-comecar' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn-google">
+    {% include "core/_icone_google.html" %}<span>Entrar com Google</span>
+  </button>
+</form>
+{% elif google_dispositivo %}
+{% include "core/_google_dispositivo.html" with rotulo="Entrar com Google" %}
+<p class="dica-google">Vale só para as contas Google autorizadas neste computador.</p>
+{% endif %}
+{% endif %}
+
+<p class="link-secundario">Não tem conta? <a href="{% url 'core:cadastro' %}">Criar conta</a></p>
+{% if acesso_padrao %}
+<p class="link-secundario"><a href="{% url 'core:busca' %}">Continuar sem entrar (acesso padrão)</a></p>
+{% endif %}
+{% endblock %}
