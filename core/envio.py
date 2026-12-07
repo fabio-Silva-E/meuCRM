@@ -4,6 +4,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import WebDriverException
 
 from core.whatsapp import  get_driver
 import pygetwindow as gw
@@ -15,12 +16,16 @@ import pyperclip
 
 TEMPO_ESPERA = 30          # waits selenium
 TEMPO_PREVIEW = 5          # carregar preview imagens
+TEMPO_PREVIEW_VIDEO = 12   # upload/preview de vídeo
 TEMPO_ENVIO = 10           # upload envio whatsapp
 TEMPO_ENTRE_GRUPOS = 5     # pausa próximo grupo
 TEMPO_ENTRE_ANUNCIOS = 8   # pausa próxima pasta
 TEMPO_REENVIO = 5          # retry erro
 MAX_TENTATIVAS = 3
 PASTA_BASE = os.path.join(os.getcwd(), "imgs")
+
+EXTENSOES_IMAGEM = (".png", ".jpg", ".jpeg", ".webp")
+EXTENSOES_VIDEO = (".mp4", ".mov")
 
 
 class InterromperEnvios(Exception):
@@ -261,51 +266,87 @@ def abrir_numero(numero, nome=None):
 
 
 # =========================
-# ENVIAR IMAGENS
+# ENVIAR FOTOS E VÍDEOS
 # =========================
 
-def enviar_imagens(pasta, legenda=None):
+def _midias_da_pasta(pasta):
+    return sorted(
+        os.path.abspath(os.path.join(pasta, arq))
+        for arq in os.listdir(pasta)
+        if arq.lower().endswith(EXTENSOES_IMAGEM + EXTENSOES_VIDEO)
+    )
+
+
+def _localizar_composer_conversa(driver, tempo=TEMPO_ESPERA):
+    def localizar(navegador):
+        seletores = (
+            (By.CSS_SELECTOR, "[data-testid='conversation-compose-box-input']"),
+            (By.XPATH, "//footer//*[@contenteditable='true']"),
+            (By.XPATH, "//div[@contenteditable='true' and @data-tab='10']"),
+        )
+        for by, seletor in seletores:
+            campos = [
+                campo for campo in navegador.find_elements(by, seletor)
+                if campo.is_displayed() and campo.is_enabled()
+            ]
+            if campos:
+                return campos[-1]
+        return False
+
+    return WebDriverWait(driver, tempo).until(localizar)
+
+
+def enviar_texto(texto):
+
+    driver = get_driver()
+    texto = (texto or "").strip()
+
+    if not texto:
+        raise RuntimeError("A mensagem de texto está vazia.")
+
+    composer = _localizar_composer_conversa(driver)
+    driver.execute_script("arguments[0].focus();", composer)
+    driver.execute_script("arguments[0].click();", composer)
+    composer.send_keys(Keys.CONTROL, "a")
+    composer.send_keys(Keys.DELETE)
+    pyperclip.copy(texto)
+    composer.send_keys(Keys.CONTROL, "v")
+    texto_normalizado = " ".join(texto.split())
+    WebDriverWait(driver, TEMPO_ESPERA).until(
+        lambda navegador: texto_normalizado in " ".join(
+            (navegador.execute_script(
+                "return arguments[0].innerText || arguments[0].textContent || '';",
+                composer,
+            ) or "").split()
+        )
+    )
+    composer.send_keys(Keys.ENTER)
+    time.sleep(1)
+    log_callback("✅ Mensagem de texto enviada.")
+
+
+def enviar_midia(pasta, legenda=None):
 
     driver = get_driver()
     legenda = (legenda or "").strip()
 
-    imagens = sorted(
-        os.path.abspath(
-            os.path.join(pasta, arq)
-        )
-        for arq in os.listdir(pasta)
-        if arq.lower().endswith(
-            (".png", ".jpg", ".jpeg", ".webp")
-        )
-    )
+    midias = _midias_da_pasta(pasta)
 
-    if not imagens:
+    if not midias:
 
         log_callback(
-            f"⚠️ Nenhuma imagem em {pasta}"
+            f"⚠️ Nenhuma foto ou vídeo em {pasta}"
         )
 
         return
 
-    # Para os envios com TXT, o fluxo solicitado é escrever a mensagem no
-    # composer da conversa antes de abrir o seletor de imagens.
-    if legenda:
-        def localizar_composer_conversa(navegador):
-            seletores = (
-                (By.CSS_SELECTOR, "[data-testid='conversation-compose-box-input']"),
-                (By.XPATH, "//footer//*[@contenteditable='true']"),
-                (By.XPATH, "//div[@contenteditable='true' and @data-tab='10']"),
-            )
-            for by, seletor in seletores:
-                campos = [
-                    campo for campo in navegador.find_elements(by, seletor)
-                    if campo.is_displayed() and campo.is_enabled()
-                ]
-                if campos:
-                    return campos[-1]
-            return False
+    tem_video = any(midia.lower().endswith(EXTENSOES_VIDEO) for midia in midias)
+    tem_imagem = any(midia.lower().endswith(EXTENSOES_IMAGEM) for midia in midias)
 
-        composer = WebDriverWait(driver, TEMPO_ESPERA).until(localizar_composer_conversa)
+    # Para os envios com TXT, o fluxo solicitado é escrever a mensagem no
+    # composer da conversa antes de abrir o seletor de mídia.
+    if legenda:
+        composer = _localizar_composer_conversa(driver)
         driver.execute_script("arguments[0].focus();", composer)
         driver.execute_script("arguments[0].click();", composer)
         composer.send_keys(Keys.CONTROL, "a")
@@ -321,7 +362,7 @@ def enviar_imagens(pasta, legenda=None):
                 ) or "").split()
             )
         )
-        log_callback("📝 Legenda inserida no campo da conversa antes das imagens.")
+        log_callback("📝 Legenda inserida no campo da conversa antes da mídia.")
 
     # =========================
     # ABRIR MENU ANEXO
@@ -333,25 +374,41 @@ def enviar_imagens(pasta, legenda=None):
         )
     )
 
-    attach_btn.click()
+    try:
+        attach_btn.click()
+    except WebDriverException:
+        # O composer do WhatsApp Web sobrepõe um <span> ao botão e o clique
+        # nativo é interceptado; o clique via JS dispara o handler do botão.
+        driver.execute_script("arguments[0].click();", attach_btn)
     time.sleep(1)
 
     # =========================
-    # BOTÃO FOTOS
+    # MENU DE ANEXO: FOTOS E VÍDEOS
     # =========================
 
-    botao_fotos = WebDriverWait(driver, TEMPO_ESPERA).until(
-        EC.element_to_be_clickable(
-            (
-                By.XPATH,
-                "//span[contains(text(),'Fotos')]"
-            )
-        )
-    )
+    if tem_video and not tem_imagem:
+        rotulos_menu = ("Vídeos", "Fotos e vídeos")
+    else:
+        rotulos_menu = ("Fotos e vídeos", "Fotos")
+
+    def localizar_opcao_midia(navegador):
+        for rotulo in rotulos_menu:
+            opcoes = [
+                elemento for elemento in navegador.find_elements(
+                    By.XPATH,
+                    f"//span[contains(normalize-space(.), '{rotulo}')]",
+                )
+                if elemento.is_displayed()
+            ]
+            if opcoes:
+                return opcoes[-1]
+        return False
+
+    botao_midia = WebDriverWait(driver, TEMPO_ESPERA).until(localizar_opcao_midia)
 
     driver.execute_script(
         "arguments[0].click();",
-        botao_fotos
+        botao_midia
     )
 
     time.sleep(0.5)
@@ -366,17 +423,22 @@ def enviar_imagens(pasta, legenda=None):
 
     file_inputs = driver.find_elements(By.CSS_SELECTOR, "input[type='file']")
     if not file_inputs:
-        raise RuntimeError("O WhatsApp Web não disponibilizou o seletor de imagens.")
+        raise RuntimeError("O WhatsApp Web não disponibilizou o seletor de fotos e vídeos.")
 
     # O WhatsApp mantém vários inputs de arquivo no DOM. Prefere o input cujo
-    # accept inclui imagens, em vez de assumir que o último aceita álbuns.
-    inputs_imagem = [
-        elemento for elemento in file_inputs
-        if "image" in (elemento.get_attribute("accept") or "").lower()
-    ]
-    file_input = (inputs_imagem or file_inputs)[-1]
+    # accept corresponde ao tipo de mídia da pasta.
+    def aceita_midia(elemento):
+        accept = (elemento.get_attribute("accept") or "").lower()
+        if tem_video and not tem_imagem:
+            return "video" in accept
+        return "image" in accept
 
-    if len(imagens) > 1 and not file_input.get_attribute("multiple"):
+    candidatos = [
+        elemento for elemento in file_inputs if aceita_midia(elemento)
+    ]
+    file_input = (candidatos or file_inputs)[-1]
+
+    if len(midias) > 1 and not file_input.get_attribute("multiple"):
         # Algumas versões do WhatsApp recriam o input de fotos sem o atributo
         # multiple. Ativa-o neste input antes de enviar os caminhos ao Selenium.
         driver.execute_script(
@@ -387,8 +449,8 @@ def enviar_imagens(pasta, legenda=None):
     # A mesma pasta pode ser enviada mais de uma vez. Limpar o valor anterior
     # força o WhatsApp a processar novamente a seleção dos mesmos caminhos.
     driver.execute_script("arguments[0].value = '';", file_input)
-    file_input.send_keys("\n".join(imagens))
-    time.sleep(TEMPO_PREVIEW)
+    file_input.send_keys("\n".join(midias))
+    time.sleep(TEMPO_PREVIEW_VIDEO if tem_video else TEMPO_PREVIEW)
 
     def localizar_botao_enviar(navegador):
         seletores = (
@@ -415,7 +477,7 @@ def enviar_imagens(pasta, legenda=None):
             "O preview do álbum não fechou após clicar em Enviar. "
             "Interrompi o lote para evitar repetir ou misturar o envio."
         ) from exc
-    log_callback("✅ Foto(s) enviadas com legenda." if legenda else "✅ Foto(s) enviadas sem legenda.")
+    log_callback("✅ Mídia(s) enviadas com legenda." if legenda else "✅ Mídia(s) enviadas sem legenda.")
 
     # O ponto é enviado imediatamente depois de cada álbum sem legenda, antes
     # de iniciar o próximo destinatário/pasta.
@@ -438,7 +500,7 @@ def enviar_imagens(pasta, legenda=None):
             msg_box.send_keys(".")
             msg_box.send_keys(Keys.ENTER)
             time.sleep(1)
-            log_callback("✅ Ponto separador enviado após as fotos.")
+            log_callback("✅ Ponto separador enviado após a mídia.")
         except Exception as exc:
             log_callback(f"⚠️ Erro ao enviar ponto separador: {exc}")
 def iniciar_envio_whatsapp(
@@ -458,11 +520,12 @@ def iniciar_envio_whatsapp(
         nome_pasta = envio.get("nome") or os.path.basename(pasta)
 
         log_callback(
-            f"📂 Enviando pasta: {nome_pasta}"
+            f"📂 Enviando: {nome_pasta}"
         )
 
         time.sleep(TEMPO_ENTRE_GRUPOS)
         legenda = None
+        midias = _midias_da_pasta(pasta)
 
         arquivo_texto = next(
             (os.path.join(pasta, arquivo) for arquivo in os.listdir(pasta)
@@ -472,12 +535,19 @@ def iniciar_envio_whatsapp(
         if arquivo_texto:
             with open(arquivo_texto, "r", encoding="utf-8-sig") as f:
                 legenda = f.read().strip()
-            if legenda:
-                log_callback(f"📝 Arquivo TXT da pasta {nome_pasta} será enviado como legenda das fotos.")
-            else:
+
+        if midias:
+            if arquivo_texto and legenda:
+                log_callback(f"📝 Arquivo TXT da pasta {nome_pasta} será enviado como legenda da mídia.")
+            elif arquivo_texto:
                 log_callback(f"ℹ️ Arquivo TXT da pasta {nome_pasta} está vazio; será enviado o ponto separador.")
+            else:
+                log_callback(f"ℹ️ Pasta {nome_pasta} sem TXT; será enviado o ponto separador após a mídia.")
+        elif legenda:
+            log_callback(f"📝 Mensagem de texto de {nome_pasta} será enviada sem mídias.")
         else:
-            log_callback(f"ℹ️ Pasta {nome_pasta} sem TXT; será enviado o ponto separador após as fotos.")
+            log_callback(f"⚠️ {nome_pasta} sem fotos, vídeos ou texto; nada a enviar.")
+            continue
 
         tipo = destinatario.get("tipo", "grupo")
         valor = destinatario.get("valor", "")
@@ -503,7 +573,10 @@ def iniciar_envio_whatsapp(
                 else:
                     abrir_grupo(valor)
 
-                enviar_imagens(pasta, legenda)
+                if midias:
+                    enviar_midia(pasta, legenda)
+                else:
+                    enviar_texto(legenda)
 
                 log_callback(f"✅ Enviado para {identificacao}")
                 time.sleep(TEMPO_ENTRE_GRUPOS)

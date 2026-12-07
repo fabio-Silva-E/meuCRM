@@ -14,10 +14,11 @@ def configurado():
     return bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)
 
 
-def enviar(destinatarios, assunto, corpo, anexos):
+def enviar(destinatarios, assunto, corpo, anexos, remetente=None):
     """Envia uma mensagem separada para cada destinatário, reaproveitando a conexão.
 
     ``anexos`` é uma lista de tuplas (nome, conteúdo em bytes, tipo MIME).
+    ``remetente`` sobrepõe o remetente padrão só neste envio.
     Devolve uma lista de resultados: {"email", "ok", "erro"}.
     """
     conexao = get_connection()
@@ -26,11 +27,12 @@ def enviar(destinatarios, assunto, corpo, anexos):
     except Exception as exc:
         raise ErroEmail(_mensagem_conexao(exc)) from exc
 
+    de = remetente or settings.DEFAULT_FROM_EMAIL
     resultados = []
     try:
         for email in destinatarios:
             mensagem = EmailMessage(
-                assunto, corpo, settings.DEFAULT_FROM_EMAIL, [email]
+                assunto, corpo, de, [email]
             )
             for nome, conteudo, tipo in anexos:
                 mensagem.attach(_anexo(nome, conteudo, tipo))
@@ -45,6 +47,35 @@ def enviar(destinatarios, assunto, corpo, anexos):
         except Exception:
             pass
     return resultados
+
+
+def enviar_um(destinatarios, assunto, corpo, copia=None, anexos=None):
+    """Envia uma única mensagem para todos os destinatários (tela Gmail)."""
+    conexao = get_connection()
+    try:
+        conexao.open()
+    except Exception as exc:
+        raise ErroEmail(_mensagem_conexao(exc)) from exc
+    try:
+        mensagem = EmailMessage(
+            assunto,
+            corpo,
+            settings.DEFAULT_FROM_EMAIL,
+            destinatarios,
+            cc=copia or None,
+        )
+        for nome, conteudo, tipo in anexos or []:
+            mensagem.attach(_anexo(nome, conteudo, tipo))
+        conexao.send_messages([mensagem])
+    except Exception as exc:
+        raise ErroEmail(
+            "O servidor não aceitou a mensagem: " + (str(exc)[:300] or "erro desconhecido")
+        ) from exc
+    finally:
+        try:
+            conexao.close()
+        except Exception:
+            pass
 
 
 def _anexo(nome, conteudo, tipo):

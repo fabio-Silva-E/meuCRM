@@ -24,6 +24,7 @@ if str(BASE_DIR) not in sys.path:
 from core.licenciamento import obter_machine_id, validar_licenca
 
 PASTA_DADOS = Path(os.environ.get("APPDATA", Path.home())) / "FabioConnectCRM"
+PASTA_WEBVIEW = PASTA_DADOS / "webview"
 ARQUIVO_LICENCA = PASTA_DADOS / "licenca.key"
 ARQUIVO_ENV = PASTA_DADOS / ".env"
 
@@ -74,6 +75,186 @@ class ServidorThreaded(ThreadingMixIn, WSGIServer):
 class HandlerSilencioso(WSGIRequestHandler):
     def log_message(self, format, *args):
         pass
+
+
+class ApiAplicativos:
+    """Métodos que as telas do Django chamam pela ponte do pywebview."""
+
+    LARGURA_SIDEBAR_CSS = 240
+
+    def __init__(self, url_aplicativo):
+        self._janela = None
+        self._url_aplicativo = url_aplicativo
+
+    def vincular(self, janela):
+        self._janela = janela
+        janela.events.moved += self._janela_principal_movida
+        janela.events.resized += self._janela_principal_redimensionada
+        janela.events.minimized += self._whatsapp_minimizar
+        janela.events.restored += self._whatsapp_restaurar
+        janela.events.maximized += self._whatsapp_restaurar
+        janela.events.closed += self._fechar_whatsapp
+
+    def abrir_whatsapp_web(self):
+        """Abre o WhatsApp Web no Chrome do envio local, com a mesma sessão salva."""
+        if self._janela is None:
+            return {"ok": False, "mensagem": "A janela do aplicativo não está disponível."}
+        navegador = self._driver_whatsapp()
+        if navegador is not None:
+            self._posicionar_conversas(navegador)
+            self._trazer_conversas_para_frente(navegador)
+            return {"ok": True, "mensagem": "WhatsApp Web aberto com a sessão do envio local."}
+        threading.Thread(
+            target=self._abrir_conversas, name="whatsapp-conversas", daemon=True
+        ).start()
+        return {
+            "ok": True,
+            "mensagem": "Abrindo o WhatsApp Web com a sessão do envio local…",
+        }
+
+    def _abrir_conversas(self):
+        from core import whatsapp_web_service
+
+        try:
+            whatsapp_web_service.abrir_conversas()
+        except Exception:
+            pass
+        navegador = self._driver_whatsapp()
+        if navegador is not None:
+            self._posicionar_conversas(navegador)
+            self._trazer_conversas_para_frente(navegador)
+
+    def _driver_whatsapp(self):
+        from core import whatsapp
+
+        navegador = whatsapp.get_driver()
+        if navegador is None:
+            return None
+        try:
+            navegador.current_url  # detecta a janela do Chrome fechada manualmente
+        except Exception:
+            return None
+        return navegador
+
+    def _posicionar_conversas(self, navegador=None):
+        navegador = navegador or self._driver_whatsapp()
+        if navegador is None:
+            return
+        try:
+            x, y, largura, altura = self._geometria_whatsapp()
+            navegador.set_window_rect(x=x, y=y, width=largura, height=altura)
+        except Exception:
+            pass
+
+    def _trazer_conversas_para_frente(self, navegador=None):
+        navegador = navegador or self._driver_whatsapp()
+        if navegador is None:
+            return
+        try:
+            navegador.execute_cdp_cmd("Page.bringToFront", {})
+        except Exception:
+            pass
+
+    def _janela_principal_movida(self, *_):
+        self._posicionar_conversas()
+
+    def _janela_principal_redimensionada(self, *_):
+        self._posicionar_conversas()
+
+    def _whatsapp_minimizar(self, *_):
+        navegador = self._driver_whatsapp()
+        if navegador is None:
+            return
+        try:
+            navegador.minimize_window()
+        except Exception:
+            pass
+
+    def _whatsapp_restaurar(self, *_):
+        self._posicionar_conversas()
+
+    def _fechar_whatsapp(self, *_):
+        from core import whatsapp
+
+        if whatsapp.get_driver() is None:
+            return
+        try:
+            whatsapp.fechar_driver()
+        except Exception:
+            pass
+
+    def _geometria_whatsapp(self):
+        """Área de conteúdo da janela principal em pixels lógicos, com o menu visível."""
+        area = self._area_cliente_janela_principal()
+        if area is not None:
+            x, y, largura, altura, escala = area
+            escala = escala or 1.0
+            sidebar = int(round(self.LARGURA_SIDEBAR_CSS * escala))
+            if sidebar <= 0 or sidebar >= largura - int(round(240 * escala)):
+                sidebar = 0
+            return (
+                round((x + sidebar) / escala),
+                round(y / escala),
+                max(240, round((largura - sidebar) / escala)),
+                max(200, round(altura / escala)),
+            )
+        janela = self._janela
+        largura_janela = int(janela.width)
+        return (
+            int(janela.x) + self.LARGURA_SIDEBAR_CSS,
+            int(janela.y) + 32,
+            max(240, largura_janela - self.LARGURA_SIDEBAR_CSS),
+            max(200, int(janela.height) - 32),
+        )
+
+    def _area_cliente_janela_principal(self):
+        """(x, y, largura, altura, escala_dpi) do cliente da janela principal."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            pid_alvo = ctypes.windll.kernel32.GetCurrentProcessId()
+            candidatos = []
+            prototipo = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+            def visitar(hwnd, _param):
+                pid = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value != pid_alvo:
+                    return True
+                retangulo = wintypes.RECT()
+                if not user32.GetWindowRect(hwnd, ctypes.byref(retangulo)):
+                    return True
+                largura = retangulo.right - retangulo.left
+                altura = retangulo.bottom - retangulo.top
+                if largura > 0 and altura > 0:
+                    candidatos.append((largura * altura, hwnd))
+                return True
+
+            callback = prototipo(visitar)
+            user32.EnumWindows(callback, 0)
+            if not candidatos:
+                return None
+            hwnd = max(candidatos)[1]
+
+            ponto = wintypes.POINT(0, 0)
+            if not user32.ClientToScreen(hwnd, ctypes.byref(ponto)):
+                return None
+            cliente = wintypes.RECT()
+            if not user32.GetClientRect(hwnd, ctypes.byref(cliente)):
+                return None
+            if cliente.right <= 0 or cliente.bottom <= 0:
+                return None
+
+            escala = 1.0
+            if hasattr(user32, "GetDpiForWindow"):
+                dpi = user32.GetDpiForWindow(hwnd)
+                if dpi:
+                    escala = dpi / 96.0
+            return ponto.x, ponto.y, cliente.right, cliente.bottom, escala
+        except Exception:
+            return None
 
 
 def _licenca_salva_valida() -> bool:
@@ -192,15 +373,24 @@ def abrir_aplicativo():
     thread_servidor = threading.Thread(target=servidor.serve_forever, daemon=True)
     thread_servidor.start()
     porta = servidor.server_address[1]
-    webview.create_window(
+    try:
+        PASTA_WEBVIEW.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    url_aplicativo = f"http://127.0.0.1:{porta}/"
+    api = ApiAplicativos(url_aplicativo)
+    janela = webview.create_window(
         "FabioConnect CRM",
-        f"http://127.0.0.1:{porta}/",
+        url_aplicativo,
         width=1440,
         height=900,
         min_size=(1024, 680),
+        js_api=api,
     )
+    api.vincular(janela)
     try:
-        webview.start()
+        # private_mode=False + storage_path mantém o login do WhatsApp Web salvo.
+        webview.start(private_mode=False, storage_path=str(PASTA_WEBVIEW))
     finally:
         servidor.shutdown()
         servidor.server_close()

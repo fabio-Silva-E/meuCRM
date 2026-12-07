@@ -6,7 +6,7 @@ import shutil
 import threading
 import time
 import uuid
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -36,7 +36,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
 
-from . import disparos, email_envio, whatsapp_api
+from . import disparos, email_envio, gmail_web, whatsapp_api
 from .models import (
     Campanha,
     Cnae,
@@ -74,6 +74,49 @@ class WhatsAppWebView(LoginRequiredMixin, TemplateView):
     """Interface local do envio de fotos pelo WhatsApp Web/Selenium."""
 
     template_name = "core/whatsapp_web.html"
+
+
+class WhatsAppWebConversasView(LoginRequiredMixin, TemplateView):
+    """Tela de conversas: abre o WhatsApp Web na janela do aplicativo."""
+
+    template_name = "core/whatsapp_web_conversas.html"
+
+
+class GruposSalvosView(LoginRequiredMixin, TemplateView):
+    """Lista os grupos reutilizáveis criados nos sistemas de envio."""
+
+    template_name = "core/grupos_salvos.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["grupos_contatos"] = (
+            ListaContatos.objects.filter(usuario=self.request.user)
+            .annotate(total=Count("contatos"))
+            .order_by("nome")
+        )
+        contexto["grupos_emails"] = (
+            ListaEmails.objects.filter(usuario=self.request.user)
+            .annotate(total=Count("emails"))
+            .order_by("nome")
+        )
+        return contexto
+
+
+class GmailView(LoginRequiredMixin, TemplateView):
+    """Caixa de entrada e composição do Gmail dentro do CRM."""
+
+    template_name = "core/gmail.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto.update({
+            "gmail_configurado": email_envio.configurado() and gmail_web.configurado(),
+            "conta_email": settings.EMAIL_HOST_USER,
+            "remetente": settings.DEFAULT_FROM_EMAIL,
+            "remetente_nome": parseaddr(settings.DEFAULT_FROM_EMAIL)[0],
+            "servidor_imap": f"{settings.EMAIL_IMAP_HOST}:{settings.EMAIL_IMAP_PORT}",
+        })
+        return contexto
 
 
 # ----------------------------------------------------------------------
@@ -305,6 +348,8 @@ class EmailsView(LoginRequiredMixin, TemplateView):
             "total": len(destinatarios),
             "email_configurado": email_envio.configurado(),
             "remetente": settings.DEFAULT_FROM_EMAIL,
+            "remetente_nome": parseaddr(settings.DEFAULT_FROM_EMAIL)[0],
+            "conta_email": parseaddr(settings.DEFAULT_FROM_EMAIL)[1] or settings.EMAIL_HOST_USER,
             "servidor": f"{settings.EMAIL_HOST}:{settings.EMAIL_PORT}",
             "max_arquivo_mb": settings.EMAIL_MAX_ARQUIVO // (1024 * 1024),
             "max_anexos_mb": settings.EMAIL_MAX_ANEXOS // (1024 * 1024),
@@ -396,6 +441,8 @@ class EmailsView(LoginRequiredMixin, TemplateView):
             return redirect("core:emails")
         if acao == "salvar_smtp":
             return self._salvar_smtp(request)
+        if acao == "salvar_remetente_nome":
+            return self._salvar_remetente_nome(request)
         if acao == "enviar":
             return self._enviar(request)
         return redirect("core:emails")
@@ -523,8 +570,10 @@ class EmailsView(LoginRequiredMixin, TemplateView):
         destinatarios = contexto["destinatarios"]
         assunto = (request.POST.get("assunto") or "").strip()
         corpo = (request.POST.get("corpo") or "").strip()
+        nome = re.sub(r"\s+", " ", request.POST.get("remetente_nome") or "").strip()
         contexto["assunto"] = assunto[:300]
         contexto["corpo"] = corpo
+        contexto["remetente_nome"] = nome[:120]
 
         erro = ""
         anexos = []
@@ -540,6 +589,8 @@ class EmailsView(LoginRequiredMixin, TemplateView):
                 f"Selecione no máximo {settings.EMAIL_MAX_DESTINATARIOS} destinatários "
                 "por envio."
             )
+        elif len(nome) > 120:
+            erro = "O nome do remetente deve ter até 120 caracteres."
         elif not assunto:
             erro = "Informe o assunto."
         elif len(assunto) > 300 or "\n" in assunto or "\r" in assunto:
@@ -553,8 +604,12 @@ class EmailsView(LoginRequiredMixin, TemplateView):
             contexto["erro"] = erro
             return self.render_to_response(contexto)
 
+        remetente = self._lembrar_remetente(nome)
+        contexto["remetente"] = settings.DEFAULT_FROM_EMAIL
         try:
-            resultados = email_envio.enviar(destinatarios, assunto, corpo, anexos)
+            resultados = email_envio.enviar(
+                destinatarios, assunto, corpo, anexos, remetente=remetente
+            )
         except email_envio.ErroEmail as exc:
             contexto["erro"] = str(exc)
             return self.render_to_response(contexto)
@@ -575,6 +630,54 @@ class EmailsView(LoginRequiredMixin, TemplateView):
             "total": len(restantes),
         })
         return self.render_to_response(contexto)
+
+    def _salvar_remetente_nome(self, request):
+        """Aplica o nome do remetente sem exigir um envio."""
+        nome = re.sub(r"\s+", " ", request.POST.get("remetente_nome") or "").strip()
+        if len(nome) > 120:
+            return JsonResponse(
+                {"detail": "O nome do remetente deve ter até 120 caracteres."}, status=400
+            )
+        _, endereco = parseaddr(settings.DEFAULT_FROM_EMAIL)
+        endereco = endereco or settings.EMAIL_HOST_USER
+        if not endereco:
+            return JsonResponse(
+                {"detail": "Configure o servidor e o usuário do SMTP antes de salvar o nome."},
+                status=400,
+            )
+        self._lembrar_remetente(nome)
+        return JsonResponse({
+            "ok": True,
+            "nome": nome,
+            "remetente": settings.DEFAULT_FROM_EMAIL,
+        })
+
+    def _lembrar_remetente(self, nome):
+        """Monta o From com o nome digitado e guarda para os próximos envios."""
+        _, endereco = parseaddr(settings.DEFAULT_FROM_EMAIL)
+        endereco = endereco or settings.EMAIL_HOST_USER
+        if not nome:
+            settings.DEFAULT_FROM_EMAIL = endereco
+            settings.EMAIL_REMETENTE = ""
+            self._salvar_remetente_config("")
+            return endereco
+
+        bruto = f"{nome} <{endereco}>"
+        settings.DEFAULT_FROM_EMAIL = bruto
+        settings.EMAIL_REMETENTE = bruto
+        self._salvar_remetente_config(bruto)
+        return formataddr((nome, endereco))
+
+    @staticmethod
+    def _salvar_remetente_config(valor):
+        config = email_config.carregar()
+        if not config.get("usuario"):
+            return
+        config["remetente"] = valor
+        try:
+            email_config.salvar(config)
+        except OSError:
+            pass
 
 
 def _voltar_para_entrar(mensagem):
@@ -699,6 +802,16 @@ def whatsapp_web_conectar(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+def whatsapp_web_conversas(request):
+    from . import whatsapp_web_service
+
+    sucesso, mensagem = whatsapp_web_service.abrir_conversas()
+    status_code = status.HTTP_200_OK if sucesso else status.HTTP_503_SERVICE_UNAVAILABLE
+    return Response({"detail": mensagem, **whatsapp_web_service.estado()}, status=status_code)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def whatsapp_web_fechar(request):
     from . import whatsapp_web_service
 
@@ -719,11 +832,12 @@ def whatsapp_web_enviar(request):
         except json.JSONDecodeError:
             return Response({"detail": "A lista de envios está inválida."}, status=status.HTTP_400_BAD_REQUEST)
     if not isinstance(raw_envios, list) or not raw_envios:
-        return Response({"detail": "Adicione ao menos uma pasta com fotos."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Adicione ao menos uma pasta de mídias ou uma mensagem de texto."}, status=status.HTTP_400_BAD_REQUEST)
     if len(raw_envios) > 50:
-        return Response({"detail": "Adicione no máximo 50 pastas por envio."}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Adicione no máximo 50 envios (pastas ou mensagens)."}, status=status.HTTP_400_BAD_REQUEST)
 
-    extensoes = {".png", ".jpg", ".jpeg", ".webp"}
+    extensoes = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov"}
+    extensoes_video = {".mp4", ".mov"}
     raiz = settings.BASE_DIR / "core" / "media" / "whatsapp_nao_oficial" / uuid.uuid4().hex
     envios = []
     tamanho_total = 0
@@ -766,17 +880,32 @@ def whatsapp_web_enviar(request):
                 destinatarios.append({"tipo": tipo, "valor": valor, "nome": nome_contato})
 
             imagens = request.FILES.getlist(f"imagens_{pasta_id}")
-            if not imagens:
-                raise ValueError(f"A pasta {indice} não contém fotos suportadas.")
+            texto = str(item.get("texto") or "").strip()
+            if len(texto) > 10000:
+                raise ValueError("A mensagem de texto de cada envio deve ter até 10.000 caracteres.")
+            if not imagens and not texto:
+                raise ValueError(f"O envio {indice} não contém fotos, vídeos nem mensagem de texto.")
+            if imagens and texto:
+                raise ValueError(f"O envio {indice} deve ter mídias com legenda ou mensagem de texto, não os dois.")
             if len(imagens) > 20:
-                raise ValueError("Cada pasta pode conter no máximo 20 fotos.")
+                raise ValueError("Cada pasta pode conter no máximo 20 arquivos.")
             total_imagens += len(imagens)
             if total_imagens > 200:
-                raise ValueError("O envio pode conter no máximo 200 fotos no total.")
+                raise ValueError("O envio pode conter no máximo 200 arquivos no total.")
             if any(Path(imagem.name).suffix.lower() not in extensoes for imagem in imagens):
-                raise ValueError("As imagens devem estar em PNG, JPG, JPEG ou WEBP.")
-            if any(imagem.size > 16 * 1024 * 1024 for imagem in imagens):
-                raise ValueError("Cada imagem pode ter no máximo 16 MB.")
+                raise ValueError("Os arquivos devem ser PNG, JPG, JPEG, WEBP, MP4 ou MOV.")
+            for imagem in imagens:
+                if Path(imagem.name).suffix.lower() in extensoes_video:
+                    limite = 64 * 1024 * 1024
+                    tipo = "vídeo"
+                else:
+                    limite = 16 * 1024 * 1024
+                    tipo = "foto"
+                if imagem.size > limite:
+                    raise ValueError(
+                        f"O arquivo {imagem.name} passa do limite de "
+                        f"{limite // (1024 * 1024)} MB para {tipo}."
+                    )
             tamanho_total += sum(imagem.size for imagem in imagens)
             if tamanho_total > 100 * 1024 * 1024:
                 raise ValueError("O envio pode ter no máximo 100 MB no total.")
@@ -788,11 +917,14 @@ def whatsapp_web_enviar(request):
                 with (pasta / nome).open("wb") as destino:
                     for bloco in imagem.chunks():
                         destino.write(bloco)
-            legenda = str(item.get("legenda") or "").strip()
-            if len(legenda) > 10000:
-                raise ValueError("O arquivo de texto de cada pasta deve ter até 10.000 caracteres.")
-            if legenda:
-                (pasta / "legenda.txt").write_text(legenda, encoding="utf-8")
+            if texto:
+                (pasta / "mensagem.txt").write_text(texto, encoding="utf-8")
+            else:
+                legenda = str(item.get("legenda") or "").strip()
+                if len(legenda) > 10000:
+                    raise ValueError("O arquivo de texto de cada pasta deve ter até 10.000 caracteres.")
+                if legenda:
+                    (pasta / "legenda.txt").write_text(legenda, encoding="utf-8")
             nome_pasta = str(item.get("nome") or f"Pasta {indice}")[:200]
             for destinatario in destinatarios:
                 envios.append({"destinatario": destinatario, "pasta": str(pasta), "nome": nome_pasta})
@@ -801,7 +933,7 @@ def whatsapp_web_enviar(request):
         return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     except OSError as exc:
         shutil.rmtree(raiz, ignore_errors=True)
-        return Response({"detail": f"Não foi possível preparar as imagens: {exc}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"detail": f"Não foi possível preparar as mídias: {exc}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     sucesso, resultado = whatsapp_web_service.iniciar_envio(envios, str(raiz))
     if not sucesso:
@@ -1066,13 +1198,16 @@ def adicionar_contato_lista(request):
     })
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def detalhe_lista_contatos(request, pk):
     try:
         lista = ListaContatos.objects.get(pk=pk, usuario=request.user)
     except ListaContatos.DoesNotExist:
         return Response({"detail": "Lista não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+    if request.method == "DELETE":
+        lista.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
     contatos = [{
         "telefone": contato.telefone,
         "nome": contato.nome,
@@ -1187,7 +1322,7 @@ def listas_emails(request):
     })
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def detalhe_lista_emails(request, pk):
     try:
@@ -1196,6 +1331,9 @@ def detalhe_lista_emails(request, pk):
         return Response(
             {"detail": "Lista não encontrada."}, status=status.HTTP_404_NOT_FOUND
         )
+    if request.method == "DELETE":
+        lista.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
     emails = list(lista.emails.values_list("endereco", flat=True))
     return Response({
         "id": lista.id,
@@ -1203,6 +1341,195 @@ def detalhe_lista_emails(request, pk):
         "total": len(emails),
         "emails": emails,
     })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def gmail_conversas(request):
+    """Lista os e-mails com quem dá para conversar: listas salvas + quem escreveu."""
+    aviso = ""
+    mensagens = []
+    if gmail_web.configurado():
+        try:
+            mensagens = gmail_web.listar_mensagens(60)
+        except gmail_web.ErroGmail as exc:
+            aviso = str(exc)
+    else:
+        aviso = "Configure o e-mail em E-mails antes de abrir as conversas."
+
+    conversas = {}
+    for mensagem in mensagens:
+        email = (mensagem.get("email") or "").strip().lower()
+        if not email:
+            continue
+        item = conversas.get(email)
+        if item is None:
+            item = conversas[email] = {
+                "email": email,
+                "nome": mensagem.get("remetente") or email,
+                "assunto": mensagem.get("assunto") or "",
+                "data": mensagem.get("data") or "",
+                "data_iso": mensagem.get("data_iso") or "",
+                "nao_lidas": 0,
+                "lista": "",
+            }
+        if not mensagem.get("lido"):
+            item["nao_lidas"] += 1
+
+    enderecos = (
+        EmailLista.objects.filter(lista__usuario=request.user)
+        .values_list("endereco", "lista__nome")
+        .order_by("endereco")[:500]
+    )
+    for endereco, nome_lista in enderecos:
+        email = (endereco or "").strip().lower()
+        if not email:
+            continue
+        item = conversas.get(email)
+        if item is None:
+            conversas[email] = {
+                "email": email,
+                "nome": email,
+                "assunto": "",
+                "data": "",
+                "data_iso": "",
+                "nao_lidas": 0,
+                "lista": nome_lista or "",
+            }
+        elif nome_lista and not item["lista"]:
+            item["lista"] = nome_lista
+
+    termo = request.query_params.get("q", "").strip().lower()
+    lista = list(conversas.values())
+    if termo:
+        lista = [
+            item for item in lista
+            if termo in item["email"]
+            or termo in item["nome"].lower()
+            or termo in item["lista"].lower()
+        ]
+    com_mensagens = sorted(
+        (item for item in lista if item["data_iso"]),
+        key=lambda item: item["data_iso"],
+        reverse=True,
+    )
+    sem_mensagens = sorted(
+        (item for item in lista if not item["data_iso"]),
+        key=lambda item: (item["nome"] or item["email"]).lower(),
+    )
+    return Response({
+        "conversas": (com_mensagens + sem_mensagens)[:500],
+        "aviso": aviso,
+        "conta": settings.EMAIL_HOST_USER,
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def gmail_conversa(request):
+    """Abre a conversa com um e-mail: recebidas e enviadas, em ordem."""
+    if not gmail_web.configurado():
+        return Response(
+            {"detail": "Configure o e-mail em E-mails antes de abrir as conversas."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    email = str(request.query_params.get("email") or "").strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        return Response(
+            {"detail": "Informe um e-mail válido para abrir a conversa."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    desde = {
+        "recebida": request.query_params.get("desde_recebida", ""),
+        "enviada": request.query_params.get("desde_enviada", ""),
+    }
+    try:
+        mensagens = gmail_web.ler_conversa(email, desde=desde)
+    except gmail_web.ErroGmail as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response({"email": email, "mensagens": mensagens})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def gmail_enviar(request):
+    """Envia uma mensagem escrita na tela Gmail."""
+    if not email_envio.configurado():
+        return Response(
+            {"detail": "Configure o servidor de envio em E-mails antes de mandar mensagens."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    para = request.data.get("para")
+    if isinstance(para, str):
+        para = re.split(r"[,;\s]+", para)
+    if not isinstance(para, list):
+        return Response(
+            {"detail": "Informe ao menos um destinatário."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    destinatarios = []
+    vistos = set()
+    invalidos = []
+    for item in para:
+        endereco = str(item or "").strip().lower()
+        if not endereco:
+            continue
+        try:
+            validate_email(endereco)
+        except ValidationError:
+            invalidos.append(endereco[:120])
+            continue
+        if endereco not in vistos:
+            vistos.add(endereco)
+            destinatarios.append(endereco)
+    if invalidos:
+        return Response(
+            {"detail": "Confira os endereços: " + ", ".join(invalidos[:5])},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not destinatarios:
+        return Response(
+            {"detail": "Informe ao menos um destinatário."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if len(destinatarios) > 20:
+        return Response(
+            {"detail": "O limite é de 20 destinatários por mensagem."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    assunto = str(request.data.get("assunto") or "").strip()
+    corpo = str(request.data.get("corpo") or "").replace("\r\n", "\n").strip()
+    if "\n" in assunto or "\r" in assunto:
+        return Response(
+            {"detail": "O assunto não pode ter quebras de linha."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if len(assunto) > 200:
+        return Response(
+            {"detail": "O assunto deve ter até 200 caracteres."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not corpo:
+        return Response(
+            {"detail": "Escreva a mensagem antes de enviar."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if len(corpo) > 50000:
+        return Response(
+            {"detail": "A mensagem passou do limite de 50.000 caracteres."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        email_envio.enviar_um(destinatarios, assunto or "(sem assunto)", corpo)
+    except email_envio.ErroEmail as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response({"ok": True, "destinatarios": destinatarios})
 
 
 class CampanhaViewSet(viewsets.ModelViewSet):

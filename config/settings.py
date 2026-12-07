@@ -231,3 +231,17 @@ if _smtp_salvo.get("host") and _smtp_salvo.get("usuario") and _smtp_salvo.get("s
     EMAIL_HOST_PASSWORD = _smtp_salvo["senha"]
     EMAIL_REMETENTE = _smtp_salvo["remetente"]
     DEFAULT_FROM_EMAIL = EMAIL_REMETENTE or EMAIL_HOST_USER
+
+# ---------- Leitura da caixa de entrada (IMAP) ----------
+# A tela Aplicativos > Gmail usa o mesmo usuário e a mesma senha de app do
+# envio. O servidor IMAP é deduzido do SMTP (smtp.gmail.com -> imap.gmail.com)
+# e pode ser trocado por EMAIL_IMAP_HOST / EMAIL_IMAP_PORT.
+def _imap_do_smtp(host):
+    host = (host or "").strip()
+    if not host:
+        return ""
+    return "imap." + host[5:] if host.lower().startswith("smtp.") else "imap." + host
+
+
+EMAIL_IMAP_HOST = os.environ.get("EMAIL_IMAP_HOST", "").strip() or _imap_do_smtp(EMAIL_HOST)
+EMAIL_IMAP_PORT = int(os.environ.get("EMAIL_IMAP_PORT", "993"))

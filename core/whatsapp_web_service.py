@@ -39,7 +39,11 @@ def conectar():
         _estado.update(status="conectando", mensagem="Abrindo WhatsApp Web no Chrome…")
     _log("Abrindo o perfil local do WhatsApp Web.")
     try:
-        whatsapp.iniciar_driver()
+        navegador = whatsapp.iniciar_driver()
+        try:
+            navegador.execute_cdp_cmd("Page.bringToFront", {})
+        except Exception:
+            pass
     except Exception as exc:
         with _lock:
             _estado.update(status="erro", mensagem=f"Não foi possível abrir o Chrome: {exc}")
@@ -49,6 +53,33 @@ def conectar():
         _estado.update(status="conectado", mensagem="WhatsApp Web aberto. Se aparecer o QR, escaneie-o no celular.")
     _log("WhatsApp Web aberto. Faça a leitura do QR code, se solicitado.")
     return True, _estado["mensagem"]
+
+
+def abrir_conversas():
+    """Abre ou traz para frente o Chrome do envio local, com a mesma sessão salva."""
+    from . import whatsapp
+
+    with _lock:
+        if _estado["status"] == "conectando":
+            return False, "O navegador já está sendo aberto."
+    navegador = whatsapp.get_driver()
+    if navegador is not None:
+        try:
+            navegador.current_url
+        except Exception:
+            navegador = None
+    if navegador is None:
+        return conectar()
+    try:
+        navegador.switch_to.window(navegador.window_handles[0])
+    except Exception:
+        pass
+    try:
+        navegador.execute_cdp_cmd("Page.bringToFront", {})
+    except Exception:
+        pass
+    _log("WhatsApp Web da sessão do envio local trazido para frente.")
+    return True, "WhatsApp Web aberto com a sessão do envio local."
 
 
 def fechar():

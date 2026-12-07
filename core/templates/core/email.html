@@ -84,6 +84,9 @@
   .guia-corpo .status-lista.erro { color:var(--danger); }
   .guia-corpo .status-lista.ok { color:var(--signal-ink); }
   .dica { font-size:.82rem; color:var(--muted); }
+  .linha-nome-remetente { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .linha-nome-remetente input { flex:1 1 260px; }
+  .status-anexos.ok { color:var(--signal-ink) !important; }
   .email-page table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.88rem; }
   .email-page th,.email-page td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
   .email-page th { color:var(--muted); font-weight:600; }
@@ -251,7 +254,7 @@
     </form>
 
     {% if total %}
-      <p class="resumo">Servidor: <code>{{ servidor }}</code> · Remetente: <code>{{ remetente }}</code></p>
+      <p class="resumo">Servidor: <code>{{ servidor }}</code> · Remetente: <code id="resumo-remetente">{{ remetente }}</code></p>
       <div class="chips">
         {% for email in destinatarios %}<span class="chip">{{ email }}</span>{% endfor %}
       </div>
@@ -268,6 +271,16 @@
             data-configurado="{% if email_configurado %}1{% else %}0{% endif %}">
         {% csrf_token %}
         <input type="hidden" name="acao" value="enviar">
+        <div class="campo">
+          <label for="remetente_nome">Nome do remetente</label>
+          <div class="linha-nome-remetente">
+            <input id="remetente_nome" name="remetente_nome" type="text" maxlength="120"
+                   value="{{ remetente_nome }}" placeholder="Ex.: FabioConnect CRM">
+            <button type="button" class="secundario" id="btn-salvar-remetente">Salvar nome</button>
+          </div>
+          <small>É o nome exibido antes do endereço <code>{{ conta_email }}</code> na caixa de entrada de quem recebe. Se ficar em branco, aparece só o endereço.</small>
+          <p id="status-remetente" class="status-anexos" role="status" aria-live="polite"></p>
+        </div>
         <div class="campo">
           <label for="assunto">Assunto</label>
           <input id="assunto" name="assunto" type="text" maxlength="300" required value="{{ assunto }}">
@@ -306,8 +319,14 @@
     </div>
     <div class="guia-corpo">
       <p class="dica">A senha de app é uma senha de 16 caracteres usada por programas de e-mail. Ela substitui a senha normal apenas no envio — a senha da conta continua valendo para entrar no site.</p>
+      <div class="campo">
+        <label for="guia-email">E-mail da conta Google</label>
+        <input id="guia-email" type="email" autocomplete="email" maxlength="254"
+               value="{{ smtp.usuario }}" placeholder="seuemail@gmail.com">
+        <small>Informe a conta que vai enviar os e-mails. O botão abaixo abre a página de senhas de app já nessa conta.</small>
+      </div>
       <ol>
-        <li>Entre em <strong>myaccount.google.com</strong> com a conta que vai enviar os e-mails.</li>
+        <li>Entre em <strong>myaccount.google.com</strong> com o e-mail informado acima — o mesmo que vai no campo <strong>Usuário</strong>.</li>
         <li>Abra <strong>Segurança</strong> e ative a <strong>verificação em duas etapas</strong> (é obrigatório).</li>
         <li>Na mesma tela, procure <strong>Senhas de app</strong> e clique nela.</li>
         <li>Dê um nome, por exemplo <strong>FabioConnect CRM</strong>, e confirme.</li>
@@ -317,7 +336,7 @@
       <p class="nota">Se a opção “Senhas de app” não aparecer, confira se a verificação em duas etapas está ativa e se o administrador da conta (Google Workspace) permite. A senha aparece uma única vez — se perder, gere outra. Outlook, Yahoo e outros provedores têm uma tela equivalente nas configurações de segurança.</p>
     </div>
     <div class="guia-acoes">
-      <a class="link-trocar" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">Abrir senhas de app do Google</a>
+      <a class="link-trocar" id="guia-abrir" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">Abrir senhas de app do Google</a>
       <button type="button" data-fechar-guia>Entendi</button>
     </div>
   </dialog>
@@ -445,7 +464,28 @@
   const guia = document.getElementById("guia-senha");
   const abrir = document.getElementById("btn-guia-senha");
   if (!guia || !abrir) return;
-  abrir.addEventListener("click", () => guia.showModal());
+  const campoGuia = document.getElementById("guia-email");
+  const campoUsuario = document.getElementById("smtp_usuario");
+  const linkGuia = document.getElementById("guia-abrir");
+  const DESTINO = "https://myaccount.google.com/apppasswords";
+
+  function atualizarLink() {
+    const conta = (campoGuia.value || "").trim();
+    linkGuia.href = conta
+      ? "https://accounts.google.com/AccountChooser?Email=" + encodeURIComponent(conta)
+        + "&continue=" + encodeURIComponent(DESTINO)
+      : DESTINO;
+  }
+
+  abrir.addEventListener("click", () => {
+    if (!campoGuia.value.trim() && campoUsuario && campoUsuario.value.trim()) {
+      campoGuia.value = campoUsuario.value.trim();
+    }
+    atualizarLink();
+    guia.showModal();
+  });
+  campoGuia.addEventListener("input", atualizarLink);
+  atualizarLink();
   guia.querySelectorAll("[data-fechar-guia]").forEach((botao) => {
     botao.addEventListener("click", () => guia.close());
   });
@@ -566,6 +606,57 @@
       }
     });
   }
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  const campo = document.getElementById("remetente_nome");
+  const botao = document.getElementById("btn-salvar-remetente");
+  const status = document.getElementById("status-remetente");
+  if (!campo || !botao || !status) return;
+  const endereco = "{{ conta_email|escapejs }}";
+
+  function mostrar(texto, tipo) {
+    status.textContent = texto;
+    status.className = "status-anexos" + (tipo ? " " + tipo : "");
+  }
+
+  botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    mostrar("Salvando...");
+    try {
+      const resp = await fetch("{% url 'core:emails' %}", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": "{{ csrf_token }}",
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+        },
+        credentials: "same-origin",
+        body: new URLSearchParams({
+          acao: "salvar_remetente_nome",
+          remetente_nome: campo.value,
+        }),
+      });
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(dados.detail || ("Erro " + resp.status + " ao salvar o nome."));
+      }
+      const resumo = document.getElementById("resumo-remetente");
+      if (resumo) resumo.textContent = dados.remetente;
+      mostrar(
+        dados.nome
+          ? "Nome salvo: " + dados.nome + " <" + endereco + ">."
+          : "Nome salvo: o contato verá apenas o endereço.",
+        "ok"
+      );
+    } catch (erro) {
+      mostrar(erro.message, "erro");
+    } finally {
+      botao.disabled = false;
+    }
+  });
 })();
 </script>
 {% endblock %}

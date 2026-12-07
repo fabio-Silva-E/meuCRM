@@ -11,7 +11,12 @@ def iniciar_driver():
     global driver
 
     if driver:
-        return driver
+        try:
+            driver.current_url
+            return driver
+        except Exception:
+            # A janela foi fechada manualmente; abre outra no mesmo perfil.
+            driver = None
 
     user_data_dir = os.path.join(os.getcwd(), "selenium_profile")
 

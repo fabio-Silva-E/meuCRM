@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import sys
 import time
 import urllib.error
@@ -68,6 +69,24 @@ def _autorizacao() -> str:
     return f"Basic {token}"
 
 
+# Em algumas máquinas o Windows não tem a cadeia de CAs que a Receita exige
+# ("unable to get local issuer certificate"). O pacote certifi carrega o
+# conjunto Mozilla e funciona igual no EXE (PyInstaller empacota o cacert.pem).
+_contexto = None
+
+
+def _contexto_ssl() -> ssl.SSLContext:
+    global _contexto
+    if _contexto is None:
+        try:
+            import certifi
+
+            _contexto = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            _contexto = ssl.create_default_context()
+    return _contexto
+
+
 def _abrir(caminho: str, metodo: str = "GET", cabecalhos: dict | None = None):
     url = WEBDAV_URL + urllib.parse.quote(caminho, safe="/")
     requisicao = urllib.request.Request(url, method=metodo)
@@ -75,7 +94,7 @@ def _abrir(caminho: str, metodo: str = "GET", cabecalhos: dict | None = None):
     for chave, valor in (cabecalhos or {}).items():
         requisicao.add_header(chave, valor)
     try:
-        return urllib.request.urlopen(requisicao, timeout=60)
+        return urllib.request.urlopen(requisicao, timeout=60, context=_contexto_ssl())
     except urllib.error.HTTPError as exc:
         raise ErroDownload(
             f"O share da Receita respondeu HTTP {exc.code} para {caminho}."

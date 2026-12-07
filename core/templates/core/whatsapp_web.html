@@ -72,7 +72,7 @@
 <header class="topbar">
   <div class="brand">
     <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3.2.8.9-3.1-.2-.3A8 8 0 1 1 12 20Zm4.4-5.9c-.2-.1-1.5-.8-1.7-.9s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5.1a6.8 6.8 0 0 1-2-1.2 7.4 7.4 0 0 1-1.4-1.7c-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.3.2-.4s0-.3-.1-.4l-.8-1.8c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3s-.8.8-.8 1.9.8 2.2.9 2.4a9.6 9.6 0 0 0 3.7 3.3c.5.2.9.4 1.2.5.5.2 1 .2 1.4.1.4-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2-.2-.2-.4-.3Z"/></svg></div>
-    <div><h1>WhatsApp Web — envio local</h1><p>Envio de fotos para grupos e contatos</p></div>
+    <div><h1>WhatsApp Web — envio local</h1><p>Envio de mídias e mensagens de texto para grupos e contatos</p></div>
   </div>
   <div class="sp"></div>
   <button class="iconbtn" id="themeBtn" type="button" aria-label="Alternar tema" title="Alternar tema">
@@ -101,15 +101,18 @@
     <h2>Novo envio</h2>
     <div class="grade">
       <div class="campo largo">
-        <label>Pastas de fotos</label>
+        <label>Pastas de fotos e vídeos ou mensagem de texto</label>
         <input id="pastas" type="file" webkitdirectory directory multiple hidden>
-        <button class="secundario" id="adicionar-pasta" type="button">Adicionar pasta de fotos</button>
-        <span class="nota">Selecione uma pasta por vez; use o botão novamente para incluir outras. Em cada pasta, adicione números ou importe uma lista salva; as fotos serão enviadas a todos os destinatários daquela pasta. Fotos PNG, JPG, JPEG ou WEBP, até 20 por pasta e 16 MB por foto.</span>
-        <div id="lista-pastas" class="folder-list" aria-live="polite"><div class="folder-empty">Nenhuma pasta adicionada.</div></div>
+        <div class="folder-add-list">
+          <button class="secundario" id="adicionar-pasta" type="button">Adicionar pasta de fotos e vídeos</button>
+          <button class="secundario" id="adicionar-texto" type="button">Adicionar mensagem de texto</button>
+        </div>
+        <span class="nota">Selecione uma pasta por vez; use o botão novamente para incluir outras. Em cada pasta, adicione números ou importe uma lista salva; as mídias serão enviadas a todos os destinatários daquela pasta. Fotos PNG, JPG, JPEG ou WEBP até 16 MB e vídeos MP4 ou MOV até 64 MB, até 20 arquivos por pasta. A mensagem de texto é enviada sem arquivos, com até 10.000 caracteres, para todos os destinatários do cartão.</span>
+        <div id="lista-pastas" class="folder-list" aria-live="polite"><div class="folder-empty">Nenhuma pasta ou mensagem adicionada.</div></div>
       </div>
     </div>
-    <label class="confirmacao"><input id="confirmacao" type="checkbox" required><span>Confirmo que tenho autorização para enviar estas imagens e mensagens aos destinatários selecionados.</span></label>
-    <div class="acoes"><button type="submit" id="btn-enviar">Enviar fotos</button></div>
+    <label class="confirmacao"><input id="confirmacao" type="checkbox" required><span>Confirmo que tenho autorização para enviar estas mídias e mensagens aos destinatários selecionados.</span></label>
+    <div class="acoes"><button type="submit" id="btn-enviar">Enviar</button></div>
     <div id="feedback-envio" class="feedback" role="status" aria-live="polite"></div>
   </form>
 
@@ -149,7 +152,7 @@
 
   const inputPastas = document.getElementById('pastas');
   const listaPastas = document.getElementById('lista-pastas');
-  const extensoesImagem = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+  const extensoesMidia = new Set(['.png', '.jpg', '.jpeg', '.webp', '.mp4', '.mov']);
 
   function extensao(nome) { return (nome.match(/\.[^.]+$/) || [''])[0].toLowerCase(); }
 
@@ -158,11 +161,12 @@
     if (!pastas.length) {
       const vazio = document.createElement('div');
       vazio.className = 'folder-empty';
-      vazio.textContent = 'Nenhuma pasta adicionada.';
+      vazio.textContent = 'Nenhuma pasta ou mensagem adicionada.';
       listaPastas.append(vazio);
       return;
     }
     pastas.forEach(pasta => {
+      const somenteTexto = !pasta.imagens.length;
       const card = document.createElement('article');
       card.className = 'folder-card';
       const header = document.createElement('div');
@@ -172,18 +176,40 @@
       nome.textContent = pasta.nome;
       const detalhes = document.createElement('div');
       detalhes.className = 'folder-details';
-      detalhes.textContent = `${pasta.imagens.length} foto(s)`;
+      detalhes.textContent = somenteTexto ? 'Texto sem mídias' : `${pasta.imagens.length} arquivo(s)`;
       info.append(nome, detalhes);
       const remover = document.createElement('button');
       remover.type = 'button';
       remover.className = 'secundario';
-      remover.textContent = 'Remover pasta';
+      remover.textContent = somenteTexto ? 'Remover mensagem' : 'Remover pasta';
       remover.dataset.removerPasta = String(pasta.id);
       header.append(info, remover);
       const tituloDestinos = document.createElement('div');
       tituloDestinos.className = 'folder-details';
       tituloDestinos.textContent = 'Grupos e contatos deste envio';
-      card.append(header, tituloDestinos);
+      card.append(header);
+      if (somenteTexto) {
+        const campoTexto = document.createElement('div');
+        campoTexto.className = 'campo';
+        const rotulo = document.createElement('label');
+        rotulo.htmlFor = `texto-${pasta.id}`;
+        rotulo.textContent = 'Mensagem';
+        const area = document.createElement('textarea');
+        area.id = `texto-${pasta.id}`;
+        area.maxLength = 10000;
+        area.placeholder = 'Digite a mensagem que será enviada aos contatos e grupos abaixo.';
+        area.value = pasta.texto || '';
+        const contador = document.createElement('span');
+        contador.className = 'nota';
+        contador.textContent = `${area.value.length}/10.000 caracteres`;
+        area.addEventListener('input', () => {
+          pasta.texto = area.value;
+          contador.textContent = `${area.value.length}/10.000 caracteres`;
+        });
+        campoTexto.append(rotulo, area, contador);
+        card.append(campoTexto);
+      }
+      card.append(tituloDestinos);
       const chips = document.createElement('ul');
       chips.className = 'recipient-chips';
       (pasta.destinatarios || []).forEach((destinatario, indice) => {
@@ -282,6 +308,15 @@
   }
 
   document.getElementById('adicionar-pasta').addEventListener('click', () => inputPastas.click());
+  document.getElementById('adicionar-texto').addEventListener('click', () => {
+    const id = proximoIdPasta++;
+    pastas.push({id, nome: 'Mensagem de texto', imagens: [], texto: '', destinatarios: [], legenda: '', temTxt: false});
+    renderPastas();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    const area = document.getElementById(`texto-${id}`);
+    if (area) area.focus();
+  });
   inputPastas.addEventListener('change', async () => {
     const arquivosPorPasta = new Map();
     for (const arquivo of inputPastas.files) {
@@ -292,16 +327,16 @@
       arquivosPorPasta.get(nomePasta).push(arquivo);
     }
     for (const [nome, arquivos] of arquivosPorPasta) {
-      const fotos = arquivos.filter(arquivo => extensoesImagem.has(extensao(arquivo.name)));
-      if (!fotos.length) continue;
+      const midias = arquivos.filter(arquivo => extensoesMidia.has(extensao(arquivo.name)));
+      if (!midias.length) continue;
       const arquivoTxt = arquivos.find(arquivo => extensao(arquivo.name) === '.txt');
       const legenda = arquivoTxt ? (await arquivoTxt.text()).trim() : '';
-      pastas.push({id: proximoIdPasta++, nome, imagens: fotos, destinatarios: [], legenda, temTxt: Boolean(arquivoTxt)});
+      pastas.push({id: proximoIdPasta++, nome, imagens: midias, destinatarios: [], legenda, temTxt: Boolean(arquivoTxt)});
     }
     inputPastas.value = '';
     renderPastas();
     if (!pastas.length) {
-      feedback.textContent = 'A pasta selecionada não contém fotos PNG, JPG, JPEG ou WEBP.';
+      feedback.textContent = 'A pasta selecionada não contém fotos (PNG, JPG, JPEG, WEBP) nem vídeos (MP4, MOV).';
       feedback.className = 'feedback erro';
     } else {
       feedback.textContent = '';
@@ -503,7 +538,7 @@
     btnEnviar.disabled = true;
     const dados = new FormData();
     if (!pastas.length) {
-      feedback.textContent = 'Adicione pelo menos uma pasta com fotos.';
+      feedback.textContent = 'Adicione pelo menos uma pasta de mídias ou uma mensagem de texto.';
       feedback.className = 'feedback erro';
       btnEnviar.disabled = false;
       return;
@@ -511,20 +546,27 @@
     const envios = [];
     for (const pasta of pastas) {
       if (!pasta.destinatarios.length) {
-        feedback.textContent = `Adicione um contato, grupo ou lista salva para a pasta “${pasta.nome}”.`;
+        feedback.textContent = `Adicione um contato, grupo ou lista salva para “${pasta.nome}”.`;
         feedback.className = 'feedback erro';
         btnEnviar.disabled = false;
         return;
       }
-      envios.push({id:String(pasta.id), nome:pasta.nome, destinatarios:pasta.destinatarios.map(({tipo, valor, nome}) => ({tipo, valor, nome: nome || ''})), legenda:pasta.legenda});
-      for (const foto of pasta.imagens) dados.append(`imagens_${pasta.id}`, foto, foto.name);
+      const texto = (pasta.texto || '').trim();
+      if (!pasta.imagens.length && !texto) {
+        feedback.textContent = `Digite a mensagem de texto de “${pasta.nome}”.`;
+        feedback.className = 'feedback erro';
+        btnEnviar.disabled = false;
+        return;
+      }
+      envios.push({id:String(pasta.id), nome:pasta.nome, destinatarios:pasta.destinatarios.map(({tipo, valor, nome}) => ({tipo, valor, nome: nome || ''})), legenda:pasta.legenda, texto});
+      for (const midia of pasta.imagens) dados.append(`imagens_${pasta.id}`, midia, midia.name);
     }
     dados.append('envios', JSON.stringify(envios));
     try {
       const response = await fetch('/api/whatsapp-web/enviar/', {method:'POST',headers:{'X-CSRFToken':csrf,'Accept':'application/json'},body:dados});
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível iniciar o envio.');
-      feedback.textContent = `Envio iniciado: ${pastas.length} pasta(s). Acompanhe o andamento em Atividade recente.`;
+      feedback.textContent = `Envio iniciado: ${pastas.length} envio(s). Acompanhe o andamento em Atividade recente.`;
       exibirEstado({status:'enviando',mensagem:'Envio em andamento.'});
       form.reset();
       pastas.length = 0;

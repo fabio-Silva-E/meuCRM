@@ -64,6 +64,17 @@
     }
     .sidebar a.link:hover { background: rgba(255, 255, 255, 0.1); }
     .sidebar a.link.ativo { background: rgba(255, 255, 255, 0.2); font-weight: 600; }
+    .sidebar a.link svg.icone-whatsapp { width: 18px; height: 18px; flex: none; }
+    .sidebar a.link .icone-app-gmail {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      background: #fff;
+      border-radius: 4px;
+    }
+    .sidebar a.link .icone-app-gmail svg { width: 15px; height: 11px; display: block; }
     .sidebar .alternador {
       display: flex;
       align-items: center;
@@ -165,16 +176,26 @@
         <div class="secao">Prospecção</div>
         <a class="link {% if request.resolver_match.url_name == 'busca' %}ativo{% endif %}"
            href="{% url 'core:busca' %}">🔍 Busca</a>
+
+        <div class="secao">Disparos</div>
         <a class="link {% if request.resolver_match.url_name == 'disparos' %}ativo{% endif %}"
-           href="{% url 'core:disparos' %}">📣 Disparos</a>
+           href="{% url 'core:disparos' %}">📣 WhatsApp (API)</a>
+        <a class="link {% if request.resolver_match.url_name == 'whatsapp-web' %}ativo{% endif %}"
+           href="{% url 'core:whatsapp-web' %}">🖼️ WhatsApp Web</a>
         <a class="link {% if request.resolver_match.url_name == 'emails' %}ativo{% endif %}"
-           href="{% url 'core:emails' %}">✉️ E-mail</a>
+           href="{% url 'core:emails' %}">✉️ E-mails</a>
+        <a class="link {% if request.resolver_match.url_name == 'grupos-salvos' %}ativo{% endif %}"
+           href="{% url 'core:grupos-salvos' %}">🗂️ Grupos salvos</a>
+
+        <div class="secao">Aplicativos</div>
+        <a class="link {% if request.resolver_match.url_name == 'whatsapp-web-conversas' %}ativo{% endif %}"
+           href="{% url 'core:whatsapp-web-conversas' %}"><svg class="icone-whatsapp" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3.2.8.9-3.1-.2-.3A8 8 0 1 1 12 20Zm4.4-5.9c-.2-.1-1.5-.8-1.7-.9s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5.1a6.8 6.8 0 0 1-2-1.2 7.4 7.4 0 0 1-1.4-1.7c-.1-.2 0-.3.1-.4l.4-.5c.1-.1.2-.3.2-.4s0-.3-.1-.4l-.8-1.8c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3s-.8.8-.8 1.9.8 2.2.9 2.4a9.6 9.6 0 0 0 3.7 3.3c.5.2.9.4 1.2.5.5.2 1 .2 1.4.1.4-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2-.2-.2-.4-.3Z"/></svg> WhatsApp Web (conversas)</a>
+        <a class="link {% if request.resolver_match.url_name == 'gmail' %}ativo{% endif %}"
+           href="{% url 'core:gmail' %}"><span class="icone-app-gmail" aria-hidden="true"><svg viewBox="0 0 256 193" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M58.182 192.05V93.14L27.506 70.177 0 50.04v133.764c0 4.596 3.748 8.246 8.37 8.246h49.812Z"/><path fill="#34A853" d="M197.818 192.05h49.81c4.625 0 8.372-3.65 8.372-8.246V50.039L228.495 70.177l-30.677 22.963v98.91Z"/><path fill="#EA4335" d="M197.818 35.862v57.278L228.495 70.177 256 50.039V23.882c0-11.294-12.891-17.74-21.9-10.973l-46.282 34.953Z"/><path fill="#FBBC04" d="M58.182 93.14V35.862L128 88.222l69.818-52.36v57.278L128 145.5 58.182 93.14Z"/><path fill="#C5221F" d="M0 23.882v26.157l27.506 20.138 30.676 22.963V35.862L11.9 12.909C2.89 6.142 0 12.588 0 23.882Z"/></svg></span> Gmail</a>
 
         <div class="secao">Integrações</div>
         <a class="link {% if request.resolver_match.url_name == 'whatsapp' %}ativo{% endif %}"
            href="{% url 'core:whatsapp' %}">💬 WhatsApp (Meta)</a>
-        <a class="link {% if request.resolver_match.url_name == 'whatsapp-web' %}ativo{% endif %}"
-           href="{% url 'core:whatsapp-web' %}">🖼️ WhatsApp Web (local)</a>
 
         <div class="secao">Ferramentas</div>
         <label class="alternador" for="modo-whatsapp"
